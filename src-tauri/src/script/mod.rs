@@ -166,6 +166,14 @@ struct OutputEvent<'a> {
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
+struct NotifyEvent {
+    run: u64,
+    kind: String,
+    data: Value,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
 struct StateEvent {
     run: u64,
     name: String,
@@ -189,12 +197,51 @@ pub fn script_run<Rt: Runtime>(
 ) -> R<u64> {
     let path = PathBuf::from(path);
     let source = std::fs::read_to_string(&path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "script".into());
+    let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
+    start(app, &state, Source { name, path: path.display().to_string(), dir, text: source }, tab.map(|t| (t, tab_name)))
+}
+
+/// Starts JavaScript given as text (the simulator's generated code). `name` shows in
+/// the output panel and in error locations; relative paths in the code are resolved
+/// against `dir`; `path` is what the output panel shows next to the name.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub fn script_run_source<Rt: Runtime>(
+    app: AppHandle<Rt>,
+    state: State<'_, AppState>,
+    name: String,
+    source: String,
+    dir: Option<String>,
+    tab: Option<String>,
+    tab_name: Option<String>,
+    path: Option<String>,
+) -> R<u64> {
+    let dir = match dir.filter(|d| !d.is_empty()) {
+        Some(d) => PathBuf::from(d),
+        None => app.path().home_dir().unwrap_or_default(),
+    };
+    let path = path.unwrap_or_default();
+    start(app, &state, Source { name, path, dir, text: source }, tab.map(|t| (t, tab_name)))
+}
+
+/// What a run executes, and how it is named.
+struct Source {
+    name: String,
+    /// Shown next to the name; a file path, or empty.
+    path: String,
+    /// Relative paths in the script are resolved against it.
+    dir: PathBuf,
+    text: String,
+}
+
+fn start<Rt: Runtime>(app: AppHandle<Rt>, state: &AppState, source: Source, tab: StartTab) -> R<u64> {
     let scripts = state.scripts();
     let id = scripts.next_run.fetch_add(1, Ordering::Relaxed) + 1;
     let (queue, queue_rx) = mpsc::unbounded_channel();
     let run = Arc::new(Run {
         id,
-        dir: path.parent().map(Path::to_path_buf).unwrap_or_default(),
+        dir: source.dir.clone(),
         halt: Arc::new(AtomicBool::new(false)),
         halt_after: Arc::new(AtomicU64::new(u64::MAX)),
         started: Instant::now(),
@@ -205,11 +252,11 @@ pub fn script_run<Rt: Runtime>(
         next_request: AtomicU64::new(1),
     });
     scripts.runs.lock().unwrap().insert(id, run.clone());
-    log::info!("script {id}: {}", path.display());
+    log::info!("script {id}: {} {}", source.name, source.path);
 
     std::thread::Builder::new()
         .name(format!("script-{id}"))
-        .spawn(move || run_thread(app, run, path, source, tab.map(|t| (t, tab_name)), queue_rx))
+        .spawn(move || run_thread(app, run, source, tab, queue_rx))
         .map_err(|e| format!("Cannot start the script: {e}"))?;
     Ok(id)
 }
@@ -241,16 +288,15 @@ type StartTab = Option<(String, Option<String>)>;
 fn run_thread<Rt: Runtime>(
     app: AppHandle<Rt>,
     run: Arc<Run>,
-    path: PathBuf,
-    source: String,
+    source: Source,
     tab: StartTab,
     queue_rx: mpsc::UnboundedReceiver<String>,
 ) {
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "script".into());
+    let Source { name, path, text, .. } = source;
     let state = |running, outcome, message| StateEvent {
         run: run.id,
         name: name.clone(),
-        path: path.display().to_string(),
+        path: path.clone(),
         running,
         outcome,
         message,
@@ -258,7 +304,7 @@ fn run_thread<Rt: Runtime>(
     let _ = app.emit("script:state", state(true, None, None));
 
     let result = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
-        Ok(rt) => rt.block_on(execute(&app, &run, &name, source, tab, queue_rx)),
+        Ok(rt) => rt.block_on(execute(&app, &run, &name, text, tab, queue_rx)),
         Err(e) => Err(e.to_string()),
     };
 
@@ -500,6 +546,16 @@ fn install<'js, Rt: Runtime>(
         })?,
     )?;
 
+    // Fire-and-forget news for the UI (the simulator's hit counts), unlike `request`.
+    let (a, r) = (app.clone(), run.clone());
+    tw.set(
+        "notify",
+        Function::new(ctx.clone(), move |kind: String, data: String| {
+            let data: Value = serde_json::from_str(&data).unwrap_or(Value::Null);
+            let _ = a.emit("script:notify", NotifyEvent { run: r.id, kind, data });
+        })?,
+    )?;
+
     // --- files (relative to the script's folder)
     let r = run.clone();
     tw.set("resolve", Function::new(ctx.clone(), move |p: String| r.resolve(&p).display().to_string())?)?;
@@ -581,5 +637,7 @@ fn write_file(path: &Path, data: &[u8], append: bool) -> std::io::Result<()> {
 
 #[cfg(test)]
 mod hw_tests;
+#[cfg(test)]
+mod sim_tests;
 #[cfg(test)]
 mod tests;

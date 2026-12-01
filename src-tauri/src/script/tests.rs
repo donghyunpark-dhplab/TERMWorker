@@ -66,7 +66,7 @@ fn fake_uboot() -> u16 {
     port
 }
 
-fn open_raw(app: &App<MockRuntime>, tab: &str, port: u16) {
+pub(super) fn open_raw(app: &App<MockRuntime>, tab: &str, port: u16) {
     let connection = serde_json::from_value(json!({ "kind": "raw", "host": "127.0.0.1", "port": port })).unwrap();
     commands::session_open(
         app.state(),

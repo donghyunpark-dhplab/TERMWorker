@@ -69,7 +69,14 @@ export const api = {
 
   scriptRun: (path: string, tab: string | null, tabName: string | null) =>
     invoke<number>("script_run", { path, tab, tabName }),
+  /** JavaScript given as text (the simulator's generated code); `dir` is the base for relative paths. */
+  scriptRunSource: (name: string, source: string, dir: string | null, tab: string | null, tabName: string | null, path: string | null) =>
+    invoke<number>("script_run_source", { name, source, dir, tab, tabName, path }),
   scriptStop: (run: number) => invoke<void>("script_stop", { run }),
+  /** `.twsim` files only. */
+  simFileRead: (path: string) => invoke<string>("sim_file_read", { path }),
+  /** `.twsim` and `.js` files only. */
+  simFileWrite: (path: string, text: string) => invoke<void>("sim_file_write", { path, text }),
   scriptReply: (run: number, id: number, ok: boolean, value: unknown) =>
     invoke<void>("script_reply", { run, id, ok, value: value ?? null }),
 };

@@ -307,9 +307,41 @@ pub fn default_download_dir(app: AppHandle) -> R<String> {
     Ok(dir.display().to_string())
 }
 
+/// Simulator rule files (`.twsim`, JSON) and scripts exported from them (`.js`).
+/// Only these extensions: the UI has no other business reading or writing files.
+fn sim_file_ok(path: &str, write: bool) -> R<()> {
+    let ext = std::path::Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if ext == "twsim" || (write && ext == "js") {
+        Ok(())
+    } else {
+        Err(format!("Not a simulator file: {path}"))
+    }
+}
+
+#[tauri::command]
+pub fn sim_file_read(path: String) -> R<String> {
+    sim_file_ok(&path, false)?;
+    std::fs::read_to_string(&path).map_err(|e| format!("Cannot read {path}: {e}"))
+}
+
+#[tauri::command]
+pub fn sim_file_write(path: String, text: String) -> R<()> {
+    sim_file_ok(&path, true)?;
+    std::fs::write(&path, text).map_err(|e| format!("Cannot write {path}: {e}"))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::log_file_stem;
+    use super::{log_file_stem, sim_file_ok};
+
+    #[test]
+    fn sim_files_only() {
+        assert!(sim_file_ok("/a/modem.twsim", false).is_ok());
+        assert!(sim_file_ok("C:\\x\\M.TWSIM", true).is_ok());
+        assert!(sim_file_ok("/a/modem.js", true).is_ok());
+        assert!(sim_file_ok("/a/modem.js", false).is_err());
+        assert!(sim_file_ok("/a/.ssh/id_rsa", false).is_err());
+    }
 
     #[test]
     fn log_names_are_tidy() {

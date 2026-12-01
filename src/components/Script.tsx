@@ -1,10 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 
 import { scripts, type ScriptDialog } from "../lib/script";
 import type { TermSession } from "../terminal/TermSession";
 import { IconClose } from "./Icons";
+import { ResizeEdge, usePanelHeight } from "./PanelResizer";
 import { Modal } from "./Modal";
+import { usePopover } from "./popover";
 
 function useScripts() {
   useSyncExternalStore(scripts.subscribe, scripts.getSnapshot);
@@ -27,16 +29,7 @@ async function pickAndRun(tab: TermSession | null) {
 /** Status bar: run a script, see what is running, stop it. */
 export function ScriptMenu({ tab }: { tab: TermSession | null }) {
   const s = useScripts();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    window.addEventListener("mousedown", close);
-    return () => window.removeEventListener("mousedown", close);
-  }, [open]);
+  const { open, setOpen, ref } = usePopover();
 
   const running = s.running;
   const first = running[0];
@@ -55,12 +48,14 @@ export function ScriptMenu({ tab }: { tab: TermSession | null }) {
         <span className="script-glyph">{running.length ? "▶" : "{}"}</span>
         {first ? (
           <span className="script-chip">
-            {first.name}
+            <span className="script-name" title={first.name}>
+              {first.name}
+            </span>
             {first.status && <span className="muted"> · {first.status}</span>}
             {running.length > 1 && <span className="muted"> +{running.length - 1}</span>}
           </span>
         ) : (
-          "Script"
+          <span className="script-word">Script</span>
         )}
       </button>
       {open && (
@@ -102,13 +97,19 @@ export function ScriptMenu({ tab }: { tab: TermSession | null }) {
   );
 }
 
+/** Default height of the output panel, and the least: the header and a few lines. */
+const OUTPUT_HEIGHT = 190;
+const OUTPUT_MIN = 80;
+
 /** Output of scripts, docked above the status bar. */
 export function ScriptPanel() {
   const snapshot = useSyncExternalStore(scripts.subscribe, scripts.getSnapshot);
   const s = scripts;
   const listRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
   const stick = useRef(true);
   const lines = s.output;
+  const [height, setHeight] = usePanelHeight("scriptOutput", OUTPUT_HEIGHT);
 
   useLayoutEffect(() => {
     const el = listRef.current;
@@ -121,7 +122,8 @@ export function ScriptPanel() {
   const several = new Set(lines.map((l) => l.run)).size > 1;
 
   return (
-    <section className="script-panel" onMouseDown={(e) => e.stopPropagation()}>
+    <section ref={panelRef} className="script-panel" style={{ height }} onMouseDown={(e) => e.stopPropagation()}>
+      <ResizeEdge panel={panelRef} min={OUTPUT_MIN} fallback={OUTPUT_HEIGHT} onResize={setHeight} />
       <header className="script-head">
         <span className="script-title">Script output</span>
         {running.map((r) => (
@@ -153,7 +155,11 @@ export function ScriptPanel() {
         {lines.length === 0 && <div className="muted">Output of ui.print() and errors appear here.</div>}
         {lines.map((l) => (
           <div key={l.seq} className={`script-line ${l.stream}`}>
-            {several && <span className="script-src">{names.get(l.run) ?? ""}</span>}
+            {several && (
+              <span className="script-src" title={names.get(l.run) ?? ""}>
+                {names.get(l.run) ?? ""}
+              </span>
+            )}
             {l.text || " "}
           </div>
         ))}

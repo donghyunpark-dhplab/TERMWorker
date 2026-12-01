@@ -73,7 +73,8 @@ function clock(ms: number): string {
   return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`;
 }
 
-export function HdlcPanel({ session: s }: { session: TermSession }) {
+/** `stacked`: under the terminal (a narrow pane) instead of beside it. */
+export function HdlcPanel({ session: s, stacked = false }: { session: TermSession; stacked?: boolean }) {
   useSyncExternalStore(s.subscribe, s.getSnapshot);
   const initial = useRef(loadSettings()).current;
   const [config, setConfig] = useState<HdlcConfig>(s.hdlc ?? initial.config);
@@ -148,7 +149,7 @@ export function HdlcPanel({ session: s }: { session: TermSession }) {
   const sending = s.hdlcSending;
 
   return (
-    <aside className="hdlc-panel">
+    <aside className={`hdlc-panel ${stacked ? "stacked" : ""}`}>
       <div className="hdlc-head">
         <span className="hdlc-title">HDLC frames</span>
         <button

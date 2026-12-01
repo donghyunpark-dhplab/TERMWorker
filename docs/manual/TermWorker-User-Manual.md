@@ -53,8 +53,8 @@ Two packages are provided. Both need Ubuntu 22.04 or later (or another distribut
 
 | Package | How to install |
 |---|---|
-| `TermWorker_<version>_amd64.deb` | `sudo apt install ./TermWorker_<version>_amd64.deb`. Required libraries are installed with it. TermWorker then appears in the application menu. |
-| `TermWorker_<version>_amd64.AppImage` | Runs without installing: `chmod +x TermWorker_*.AppImage`, then run it. |
+| `TermWorker-<version>-linux-x64.deb` | `sudo apt install ./TermWorker-<version>-linux-x64.deb`. Required libraries are installed with it. TermWorker then appears in the application menu. |
+| `TermWorker-<version>-linux-x64.AppImage` | Runs without installing: `chmod +x TermWorker-*.AppImage`, then run it. |
 
 Each download comes with a `SHA256SUMS` file. To check it: `sha256sum -c SHA256SUMS`.
 
@@ -66,7 +66,7 @@ sudo usermod -aG dialout $USER
 
 ### Windows
 
-Run `TermWorker_<version>_x64-setup.exe` and approve the administrator prompt. TermWorker is installed for all users in `C:\Program Files\TermWorker`, and appears in the Start menu.
+Run `TermWorker-<version>-windows-x64-setup.exe` and approve the administrator prompt. TermWorker is installed for all users in `C:\Program Files\TermWorker`, and appears in the Start menu.
 
 - The install folder is added to the system `PATH`, so `termworker` also starts from a command prompt. Terminal windows that were already open do not see the change; open a new one.
 - If TermWorker 0.3.0 is installed (it was installed per user, under `%LOCALAPPDATA%\TermWorker`), the installer removes it first. Your saved sessions and settings are kept.

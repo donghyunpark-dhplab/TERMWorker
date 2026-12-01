@@ -25,7 +25,7 @@
 | `fs` | 파일 읽기·쓰기. 상대 경로는 **스크립트가 있는 폴더** 기준 |
 | `sleep(ms)` | `sleep(Infinity)`는 Stop할 때까지 대기 |
 | `print(...)`, `console.log(...)` | 출력 패널 |
-| `stripAnsi(text)`, `hex(bytes)` | 보조 함수 |
+| `stripAnsi(text)`, `hex(bytes)`, `fromHex("01 0A")` | 보조 함수 (`fromHex`는 `hex`의 반대, 2026-11-30) |
 | `TimeoutError`, `ScriptStopped` | 오류 종류 (`catch (e) { if (e instanceof TimeoutError) … }`) |
 
 ## 3. Session
@@ -125,11 +125,41 @@ print(`${t.bytes} bytes in ${t.elapsedMs} ms`);
 ```
 서버는 스크립트가 끝나도 켜진 채로 남습니다(패널에서 보임). 끄려면 `tftp.stop()`.
 
-## 5. 예제
+## 5. 시뮬레이터 (`tab.simulator`)
 
-[examples/scripts/](../examples/scripts/): `uboot-tftp.js`(U-Boot 멈추고 TFTP), `modem-info.js`(AT 명령 결과를 TSV로), `openwrt-info.js`(OpenWrt 콘솔에서 펌웨어·커널·가동 시간·메모리·시리얼 포트를 읽어 파일로, 읽기만 함), `reboot-test.js`(SSH로 재부팅, 시리얼로 부팅 확인 반복), `binary-protocol.js`(바이너리 요청/응답을 바이트 단위로, 체크섬 확인. AN-001 7절과 같은 코드이며 `cargo test`로 가짜 장치에 실행). 첫 줄의 `/// <reference path="termworker.d.ts" />`로 VS Code에서 자동 완성과 오류 표시가 됩니다.
+장치 흉내: 받은 바이트가 패턴과 맞으면 답을 보냅니다. 상태 표시줄 **Simulator** 패널의 규칙 표도 이 API를 쓰는 코드로 바뀌어 실행됩니다(설계와 표: [SIMULATOR.md](SIMULATOR.md)). 2026-11-30 추가.
 
-## 6. 구조 (개발자용)
+```js
+const sim = tab.simulator({ log: true });             // log: 맞을 때 RX, 보낼 때 TX 줄
+sim.on("AT\r", (m) => m.send("OK\r\n"));
+sim.on(sim.hex("AA 55 ?? 01"), async (m) => {          // ?? 는 아무 바이트
+  for (let i = 0; i < 10; i++) {
+    m.send([0x01, i, m.bytes[2]]);
+    await sim.sleep(100);
+  }
+}, { ifRunning: "queue" });                            // 기본은 "ignore"
+sim.on(0x05, () => tab.sendBytes([0x06]));
+await sim.run();                                       // sim.stop() 또는 Stop 까지
+print(sim.stats());
+```
+
+- **패턴**: 문자열(UTF-8), 숫자(1바이트), 바이트 배열 또는 `Uint8Array`, `sim.hex("AA ?? 01")`.
+- **맞추는 법(끝 맞춤)**: 받은 원래 바이트(`bytes`와 같은 흐름, 문자 변환 전)를 한 바이트씩 버퍼에 더하고, 버퍼 끝이 패턴과 같은 규칙을 찾습니다. 같은 바이트에서 여러 규칙이 맞으면 **먼저 `on()` 한 규칙 하나만** 실행합니다. 긴 패턴을 먼저 둡니다. 맞으면 버퍼를 비우므로 맞은 바이트는 다시 쓰이지 않습니다. 버퍼는 가장 긴 패턴만큼만 둡니다. `run()` 전에 받은 바이트는 보지 않습니다.
+- **`m`**: `{ bytes, rule, send(data), log(...) }`. `bytes`는 맞은 바이트(패턴 길이, `??` 자리에 실제 값). `m.send`는 문자열을 UTF-8 그대로 보냅니다(Enter 설정으로 바꾸지 않음). `m.log`는 `HH:MM:SS.mmm #규칙 …` 줄.
+- **다시 맞을 때**: 규칙이 아직 실행 중이면 `ifRunning: "ignore"`(기본)는 버리고, `"queue"`는 끝난 뒤 차례로 실행합니다(규칙마다 1000개까지). 서로 다른 규칙은 함께 돕니다.
+- **`sim.sleep(ms)`, `sim.yield()`**: 시뮬레이터가 멈추면 `ScriptStopped`로 규칙을 끝냅니다. Sleep 없는 반복에는 `await sim.yield()`를 넣어야 다른 규칙과 Stop이 돕니다.
+- **`await sim.waitFor(패턴, { timeout })`**: 지금부터 받은 바이트에서 패턴을 기다려 그 바이트를 돌려줍니다. 시간이 지나면 `TimeoutError`(규칙 안에서는 로그 한 줄을 남기고 그 실행만 끝남). 기다리는 바이트도 규칙에는 그대로 보입니다.
+- **`sim.latch(패턴)`**: 그 뒤에 패턴을 받으면 `.hit`가 `true`가 됩니다(Repeat until). `.cancel()`로 그만 봅니다.
+- **`sim.cat(...)`**, **`sim.at(bytes, n)`**: 보낼 바이트 만들기(문자열은 UTF-8, 숫자는 1바이트), 음수 `n`은 끝에서. 표에서 만든 코드가 씁니다.
+- **로그**(`log: true`): `12:03:04.567 #2 RX AA 55 01 01`, 보낸 것 `12:03:04.580 #2 TX 01 00`(`tab.send…`로 보낸 것은 규칙 번호 없이).
+- `sim.onStart(fn)`: 시작할 때 한 번. `sim.stats()`: `[{ rule, hits }]`. 규칙 번호는 `on()` 차례(1부터), `{ rule: n }`으로 정할 수 있습니다.
+- 맞은 횟수는 실행 중 UI로 보냅니다(`script:notify`, 150 ms마다). 한 스크립트에서 시뮬레이터를 여러 개 만들 수 있습니다.
+
+## 6. 예제
+
+[examples/scripts/](../examples/scripts/): `uboot-tftp.js`(U-Boot 멈추고 TFTP), `modem-info.js`(AT 명령 결과를 TSV로), `openwrt-info.js`(OpenWrt 콘솔에서 펌웨어·커널·가동 시간·메모리·시리얼 포트를 읽어 파일로, 읽기만 함), `reboot-test.js`(SSH로 재부팅, 시리얼로 부팅 확인 반복), `binary-protocol.js`(바이너리 요청/응답을 바이트 단위로, 체크섬 확인. AN-001 7절과 같은 코드이며 `cargo test`로 가짜 장치에 실행), `simulator.js`(장치 흉내: AT 명령, `??` 패턴, Queue, 계산한 답. `cargo test`로 실행). 첫 줄의 `/// <reference path="termworker.d.ts" />`로 VS Code에서 자동 완성과 오류 표시가 됩니다.
+
+## 7. 구조 (개발자용)
 
 - 스크립트마다 스레드 하나, tokio current-thread 런타임 하나, QuickJS 런타임 하나.
 - 사용자 API는 `prelude.js`(JavaScript)에 있고, Rust는 작은 네이티브 함수만 제공합니다(`__tw`): 보내기, 이벤트 큐(`next`), UI 요청(`request`), 파일.
@@ -138,8 +168,10 @@ print(`${t.bytes} bytes in ${t.elapsedMs} ms`);
 - `sessions.open`은 스크립트 쪽에서 탭 ID를 먼저 만들고 그 탭을 본 다음 UI에 요청합니다. 연결 직후의 출력(예: 부트 카운트다운)도 놓치지 않습니다.
 - 타이머와 대기 시간 제한은 prelude의 이벤트 루프가 처리합니다(네이티브 `next(timeout)` 하나).
 - Stop: 실행 중인 JS는 QuickJS 인터럽트로, 대기 중인 네이티브 호출은 취소 신호로 끝냅니다.
+- 실행 명령은 둘입니다. `script_run`(파일 경로)과 `script_run_source`(이름, 소스, 기준 폴더, 탭: 시뮬레이터의 생성 코드). 같은 실행·스레드·Stop 경로(`start`)를 씁니다.
+- `__tw.notify(kind, json)`: 답을 기다리지 않는 UI 알림(`script:notify` 이벤트). 시뮬레이터의 맞은 횟수가 이 길로 갑니다.
 
-## 7. 다음 단계 (아직 없음)
+## 8. 다음 단계 (아직 없음)
 
 - 트리거: "패턴이 보이면 스크립트 실행"을 세션마다 저장
 - 키 입력 녹화 → 스크립트 생성

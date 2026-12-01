@@ -11,6 +11,8 @@ through Xwayland: GDK captures the window, XTEST sends keys and clicks.
   x11.py key   ctrl+shift+t [title]     press a key combination (X keysym names)
   x11.py click X Y [title]              left click at window coordinates
   x11.py scroll X Y N [title]           mouse wheel at X Y: N notches down (negative: up)
+  x11.py drag  X1 Y1 X2 Y2 [title]      left-drag from X1 Y1 to X2 Y2 (window coordinates)
+  x11.py dclick X Y [title]             double click
   x11.py size  [title]                  window position and size
 
 [title] may also be a window id such as 0x2017f7 (see `xwininfo -root -tree`).
@@ -157,6 +159,38 @@ def click(wid, x, y):
     time.sleep(0.1)
 
 
+def drag(wid, x1, y1, x2, y2, steps=20):
+    ox, oy, _, _ = geometry(wid)
+    xtst.XTestFakeMotionEvent(dpy, -1, ox + x1, oy + y1, 0)
+    x11.XFlush(dpy)
+    time.sleep(0.1)
+    xtst.XTestFakeButtonEvent(dpy, 1, True, 0)
+    x11.XFlush(dpy)
+    for i in range(1, steps + 1):
+        time.sleep(0.02)
+        x = x1 + (x2 - x1) * i // steps
+        y = y1 + (y2 - y1) * i // steps
+        xtst.XTestFakeMotionEvent(dpy, -1, ox + x, oy + y, 0)
+        x11.XFlush(dpy)
+    time.sleep(0.1)
+    xtst.XTestFakeButtonEvent(dpy, 1, False, 0)
+    x11.XFlush(dpy)
+    time.sleep(0.1)
+
+
+def dclick(wid, x, y):
+    ox, oy, _, _ = geometry(wid)
+    xtst.XTestFakeMotionEvent(dpy, -1, ox + x, oy + y, 0)
+    x11.XFlush(dpy)
+    time.sleep(0.05)
+    for _ in range(2):
+        xtst.XTestFakeButtonEvent(dpy, 1, True, 0)
+        xtst.XTestFakeButtonEvent(dpy, 1, False, 0)
+        x11.XFlush(dpy)
+        time.sleep(0.05)
+    time.sleep(0.1)
+
+
 def scroll(wid, x, y, notches):
     ox, oy, _, _ = geometry(wid)
     xtst.XTestFakeMotionEvent(dpy, -1, ox + x, oy + y, 0)
@@ -193,6 +227,14 @@ def main(argv):
         wid = find_window(*args[2:3])
         focus(wid)
         click(wid, int(args[0]), int(args[1]))
+    elif cmd == "drag":
+        wid = find_window(*args[4:5])
+        focus(wid)
+        drag(wid, *(int(a) for a in args[:4]))
+    elif cmd == "dclick":
+        wid = find_window(*args[2:3])
+        focus(wid)
+        dclick(wid, int(args[0]), int(args[1]))
     elif cmd == "scroll":
         wid = find_window(*args[3:4])
         scroll(wid, int(args[0]), int(args[1]), int(args[2]))

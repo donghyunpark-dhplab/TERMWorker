@@ -11,7 +11,7 @@ function Svg({ size = 16, children, ...rest }: P) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.8}
+      strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -143,5 +143,36 @@ export const IconTransfer = (p: P) => (
   <Svg {...p}>
     <path d="M7 4v13M3 13l4 4 4-4" />
     <path d="M17 20V7M13 11l4-4 4 4" />
+  </Svg>
+);
+export const IconPlay = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 5v14l11-7L7 5z" />
+  </Svg>
+);
+export const IconStop = (p: P) => (
+  <Svg {...p}>
+    <rect x="6" y="6" width="12" height="12" rx="1.5" />
+  </Svg>
+);
+/** Move into the block above (a repeat). */
+export const IconIndent = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 5h16M11 10h9M11 14h9M4 19h16M4 9l3 3-3 3" />
+  </Svg>
+);
+/** Move out of the block it is in. */
+export const IconOutdent = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 5h16M11 10h9M11 14h9M4 19h16M7 9l-3 3 3 3" />
+  </Svg>
+);
+
+/** "More" (⋯): lucide "ellipsis". */
+export const IconMore = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="1" />
+    <circle cx="19" cy="12" r="1" />
+    <circle cx="5" cy="12" r="1" />
   </Svg>
 );

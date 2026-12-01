@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "log": false,
+  "rules": [
+    {
+      "enabled": true,
+      "trigger": { "kind": "start", "value": "" },
+      "ifRunning": "ignore",
+      "actions": [{ "type": "repeatUntil", "until": "stopped", "pattern": { "kind": "text", "value": "" }, "max": null, "actions": [] }]
+    },
+    {
+      "enabled": true,
+      "trigger": { "kind": "start", "value": "" },
+      "ifRunning": "ignore",
+      "actions": [{ "type": "sendText", "text": "hello\\r\\n" }]
+    },
+    {
+      "enabled": true,
+      "trigger": { "kind": "text", "value": "P" },
+      "ifRunning": "ignore",
+      "actions": [{ "type": "sendText", "text": "pong" }]
+    },
+    {
+      "enabled": true,
+      "trigger": { "kind": "text", "value": "S" },
+      "ifRunning": "ignore",
+      "actions": [{ "type": "log", "text": "stopping" }, { "type": "stop" }, { "type": "sendText", "text": "after stop" }]
+    }
+  ]
+}

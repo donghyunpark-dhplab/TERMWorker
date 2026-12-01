@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "log": true,
+  "rules": [
+    {
+      "enabled": true,
+      "trigger": { "kind": "hex", "value": "aa 55 ?? 01" },
+      "ifRunning": "ignore",
+      "actions": [{ "type": "sendHex", "hex": "01 {rx[2]} {rx[-1]} {rx[1:3]}" }]
+    },
+    {
+      "enabled": true,
+      "trigger": { "kind": "hex", "value": "55,01" },
+      "ifRunning": "ignore",
+      "actions": [{ "type": "sendText", "text": "A" }]
+    },
+    {
+      "enabled": true,
+      "trigger": { "kind": "byte", "value": "0x01" },
+      "ifRunning": "ignore",
+      "actions": [{ "type": "sendText", "text": "B" }]
+    },
+    {
+      "enabled": true,
+      "trigger": { "kind": "text", "value": "AT\\r" },
+      "ifRunning": "ignore",
+      "actions": [{ "type": "sendText", "text": "OK\\r\\n" }]
+    },
+    {
+      "enabled": true,
+      "trigger": { "kind": "text", "value": "RPT" },
+      "ifRunning": "ignore",
+      "actions": [
+        { "type": "repeat", "count": 3, "actions": [{ "type": "sendHex", "hex": "{i} {i+1} {i-1}" }] }
+      ]
+    },
+    {
+      "enabled": true,
+      "trigger": { "kind": "text", "value": "TXT" },
+      "ifRunning": "ignore",
+      "actions": [
+        {
+          "type": "repeat",
+          "count": 2,
+          "actions": [{ "type": "repeat", "count": 2, "actions": [{ "type": "sendText", "text": "{i}{j}," }] }]
+        },
+        { "type": "sendText", "text": "{rx[0:2]}{{}\\x7F\\xFF\\r" }
+      ]
+    },
+    {
+      "enabled": true,
+      "trigger": { "kind": "char", "value": "ENQ" },
+      "ifRunning": "ignore",
+      "actions": [{ "type": "sendHex", "hex": "06" }]
+    },
+    {
+      "enabled": true,
+      "trigger": { "kind": "hex", "value": "CCCC" },
+      "ifRunning": "ignore",
+      "actions": [{ "type": "sendText", "text": "c" }]
+    },
+    {
+      "enabled": false,
+      "trigger": { "kind": "text", "value": "OFF" },
+      "ifRunning": "ignore",
+      "actions": [{ "type": "sendText", "text": "never" }]
+    },
+    {
+      "enabled": true,
+      "trigger": { "kind": "text", "value": "LOG" },
+      "ifRunning": "ignore",
+      "actions": [
+        { "type": "log", "text": "got {rx} last={rx[-1]}" },
+        { "type": "sendText", "text": "logged" }
+      ]
+    }
+  ]
+}

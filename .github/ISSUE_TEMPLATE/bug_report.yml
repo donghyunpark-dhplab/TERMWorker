@@ -13,7 +13,7 @@ body:
     attributes:
       label: TermWorker version
       description: Shown in the About window (click the logo in the sidebar).
-      placeholder: "0.3.1"
+      placeholder: "0.3.2"
     validations:
       required: true
   - type: dropdown

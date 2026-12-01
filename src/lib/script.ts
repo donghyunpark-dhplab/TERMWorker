@@ -74,6 +74,7 @@ class ScriptHost {
   private seq = 0;
   private listeners = new Set<() => void>();
   private snapshot = 0;
+  private notifyListeners = new Set<(run: number, kind: string, data: unknown) => void>();
 
   subscribe = (fn: () => void) => {
     this.listeners.add(fn);
@@ -94,6 +95,15 @@ class ScriptHost {
       this.print(e.payload.run, e.payload.stream, e.payload.text),
     );
     void listen<Request>("script:request", (e) => void this.handle(e.payload));
+    void listen<{ run: number; kind: string; data: unknown }>("script:notify", (e) =>
+      this.notifyListeners.forEach((fn) => fn(e.payload.run, e.payload.kind, e.payload.data)),
+    );
+  }
+
+  /** News a script sends without waiting for an answer (the simulator's hit counts). */
+  onNotify(fn: (run: number, kind: string, data: unknown) => void) {
+    this.notifyListeners.add(fn);
+    return () => this.notifyListeners.delete(fn);
   }
 
   get running(): ScriptRun[] {
@@ -110,6 +120,18 @@ class ScriptHost {
       await api.scriptRun(path, tab?.tabId ?? null, tab?.title ?? null);
     } catch (e) {
       this.print(0, "err", String(e));
+    }
+  }
+
+  /** Runs JavaScript given as text, named `name` in the output panel. Returns the run, or null if it did not start. */
+  async runSource(name: string, source: string, opts: { dir: string | null; path: string | null; tab: TermSession | null }) {
+    this.panelOpen = true;
+    this.emit();
+    try {
+      return await api.scriptRunSource(name, source, opts.dir, opts.tab?.tabId ?? null, opts.tab?.title ?? null, opts.path);
+    } catch (e) {
+      this.print(0, "err", String(e));
+      return null;
     }
   }
 

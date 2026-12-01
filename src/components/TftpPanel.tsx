@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 
@@ -6,6 +6,7 @@ import { isWindows, tftp, type TftpTransfer } from "../lib/tftp";
 import { formatBytes } from "../lib/transfer";
 import type { TermSession } from "../terminal/TermSession";
 import { loadApplied, methodLabel } from "../lib/netcfg";
+import { useElementWidth } from "./fitTier";
 import { IconClose } from "./Icons";
 import { NetConfigDialog } from "./NetConfigDialog";
 
@@ -14,22 +15,33 @@ function useTftp() {
   return tftp;
 }
 
-/** Status bar button: shows whether the server runs and how many transfers are going. */
-export function TftpButton() {
+/**
+ * Status bar button: shows whether the server runs and how many transfers are
+ * going. With `menu` it is an item of the status bar's More menu instead
+ * (narrow windows), doing the same; `onDone` then closes that menu.
+ */
+export function TftpButton({ menu, onDone }: { menu?: boolean; onDone?: () => void } = {}) {
   const t = useTftp();
   useEffect(() => void t.init(), [t]);
   const running = t.status.running;
   const active = t.activeCount;
+  const title = running
+    ? `TFTP server on port ${t.status.port} serving ${t.status.config?.folder ?? ""}`
+    : "Built-in TFTP server: let devices fetch files from this PC";
+  const toggle = () => {
+    t.setPanel(!t.panelOpen);
+    onDone?.();
+  };
+  if (menu) {
+    return (
+      <button className={`menu-item ${t.panelOpen ? "checked" : ""} ${running ? "tftp-on" : ""}`} title={title} onClick={toggle}>
+        TFTP server{active > 0 && <span className="muted"> · {active}</span>}
+        {running && <span className="tftp-dot" />}
+      </button>
+    );
+  }
   return (
-    <button
-      className={`status-btn ${running ? "tftp-on" : ""}`}
-      title={
-        running
-          ? `TFTP server on port ${t.status.port} serving ${t.status.config?.folder ?? ""}`
-          : "Built-in TFTP server: let devices fetch files from this PC"
-      }
-      onClick={() => t.setPanel(!t.panelOpen)}
-    >
+    <button className={`status-btn ${running ? "tftp-on" : ""}`} title={title} onClick={toggle}>
       {running && <span className="tftp-dot" />}
       TFTP{active > 0 && <span className="muted"> · {active}</span>}
     </button>
@@ -50,15 +62,28 @@ function rate(t: TftpTransfer): string {
 const noSession = () => () => {};
 const noSnapshot = () => 0;
 
+/**
+ * Below this width the settings column (430 px) and the lists no longer fit side
+ * by side: the lists go under the settings and the panel body scrolls.
+ */
+const TFTP_STACK_WIDTH = 760;
+
 /** Docked above the status bar, like the script output. */
 export function TftpPanel({ active }: { active: TermSession | null }) {
   const t = useTftp();
   // The "→ tab" buttons follow the tab's connection state.
   useSyncExternalStore(active?.subscribe ?? noSession, active?.getSnapshot ?? noSnapshot);
+  if (!t.panelOpen) return null;
+  return <Panel t={t} active={active} />;
+}
+
+function Panel({ t, active }: { t: typeof tftp; active: TermSession | null }) {
   const [copied, setCopied] = useState<string | null>(null);
   /** The adapter dialog, opened for the adapter with this address (or none). */
   const [net, setNet] = useState<{ ip?: string } | null>(null);
-  if (!t.panelOpen) return null;
+  const ref = useRef<HTMLElement>(null);
+  const width = useElementWidth(ref);
+  const stacked = width > 0 && width < TFTP_STACK_WIDTH;
   const applied = loadApplied();
 
   const running = t.status.running;
@@ -81,7 +106,7 @@ export function TftpPanel({ active }: { active: TermSession | null }) {
   };
 
   return (
-    <section className="tftp-panel" onMouseDown={(e) => e.stopPropagation()}>
+    <section ref={ref} className={`tftp-panel ${stacked ? "stacked" : ""}`} onMouseDown={(e) => e.stopPropagation()}>
       <header className="script-head">
         <span className="script-title">TFTP server</span>
         <span className={`tftp-state ${running ? "on" : t.error ? "failed" : ""}`}>

@@ -83,7 +83,8 @@ code,
 .terminal-area {
   position: relative;
   flex: 1;
-  min-height: 0;
+  /* About six terminal rows: panels docked below shrink first (TERMINAL_MIN in PanelResizer.tsx). */
+  min-height: 112px;
   background: var(--term-bg);
 }
 
@@ -634,6 +635,32 @@ select.input {
   text-overflow: ellipsis;
 }
 
+/* The bar never wraps or scrolls: the summary and the Script chip give way first, the rest keeps its size. */
+.statusbar > * {
+  flex-shrink: 0;
+}
+
+.statusbar > .status-summary,
+.statusbar > .popover-anchor:has(.script-chip) {
+  flex-shrink: 1;
+}
+
+/* ... but never to a useless stub: about 5-6 characters and the ellipsis stay. When the row still
+   overflows with these at their minimum, useFitTier hides them (tier 1). */
+.statusbar > .status-summary {
+  min-width: 64px;
+}
+
+/* glyph (11) + gap (5) + padding (16) + name (72) */
+.statusbar > .popover-anchor:has(.script-chip),
+.statusbar > .popover-anchor:has(.script-chip) > .status-btn {
+  min-width: 104px;
+}
+
+.statusbar > .popover-anchor:has(.script-chip) > .status-btn {
+  overflow: hidden;
+}
+
 .status-group {
   display: flex;
   gap: 2px;
@@ -688,6 +715,108 @@ select.input {
   padding: 0 6px;
   color: var(--text-faint);
   text-align: right;
+}
+
+/*
+ * Narrow windows: the bar gives way in tiers measured by useFitTier (see
+ * SessionStatus in StatusBar.tsx). The footer carries fold-1 … fold-N for
+ * every tier reached; items carry fold-at-N for the tier that folds them into
+ * the More menu. Hidden, not unmounted, so an open menu survives a re-fit.
+ */
+.status-slot {
+  display: inline-flex;
+}
+
+.statusbar.fold-1 > .status-state,
+.statusbar.fold-1 > .status-sep,
+.statusbar.fold-1 > .status-summary,
+.statusbar.fold-1 .script-chip,
+.statusbar.fold-1 .status-label,
+.statusbar.fold-2 > .status-kind,
+.statusbar.fold-2 .fold-at-2,
+.statusbar.fold-3 .fold-at-3,
+.statusbar.fold-3 .script-word,
+.statusbar.fold-4 .fold-at-4,
+.statusbar:not(.fold-2) > .status-more {
+  display: none;
+}
+
+/* Glyph only: the Script button no longer shrinks, it is already small. */
+.statusbar.fold-1 > .popover-anchor:has(.script-chip),
+.statusbar.fold-1 > .popover-anchor:has(.script-chip) > .status-btn {
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.status-more > .status-btn {
+  gap: 3px;
+  padding: 0 6px;
+}
+
+/* Lit in the colour of the folded button that is active. */
+.more-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Hover keeps the mark's colour (the generic hover would turn glyph and dot white). */
+.status-more > .status-btn.more-ok:hover:not(:disabled) {
+  color: var(--ok);
+}
+
+.status-more > .status-btn.hdlc-on:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.status-more > .status-btn.recording:hover:not(:disabled) {
+  color: var(--err);
+}
+
+.status-btn.more-ok {
+  color: var(--ok);
+}
+
+.status-btn.more-ok .more-dot {
+  box-shadow: 0 0 5px rgba(63, 185, 80, 0.7);
+}
+
+.more-menu {
+  min-width: 300px;
+  /* Opens upward from the bar: never past the top of the window, scrolls instead. */
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.more-menu .menu-item:not(.two-line) {
+  gap: 6px;
+}
+
+.more-menu .menu-item.tftp-on,
+.more-menu .menu-item.sim-on {
+  color: var(--ok);
+}
+
+.more-menu .menu-item.hdlc-on {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.more-menu .menu-item:hover:not(:disabled) {
+  color: #fff;
+}
+
+.more-menu .menu-item:disabled,
+.transfer-menu .menu-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.more-menu .menu-item:disabled:hover,
+.transfer-menu .menu-item:disabled:hover {
+  background: transparent;
+  color: inherit;
 }
 
 .popover-anchor {
@@ -1278,6 +1407,25 @@ kbd {
   width: auto;
 }
 
+/* A narrow pane: the panel goes under the terminal (TerminalPane useHdlcLayout). */
+.terminal-pane.with-below {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.terminal-pane.with-below .terminal-host {
+  flex: 1 1 0;
+  /* About six rows, like under the bottom panels (TERMINAL_MIN less the pane's padding). */
+  min-height: 104px;
+  height: auto;
+}
+
+/* Room for those six rows and the stacked panel's least height (.hdlc-panel.stacked): the bottom panels shrink first. */
+.terminal-area:has(> .terminal-pane.with-below:not(.hidden)) {
+  min-height: 200px;
+}
+
 .status-btn.hdlc-on {
   color: var(--accent);
   font-weight: 600;
@@ -1294,6 +1442,26 @@ kbd {
   background: var(--panel);
   font-size: 12.5px;
   color: var(--text);
+}
+
+/* Under the terminal: a share of the height, the rest scrolls; the terminal keeps its six rows first. */
+.hdlc-panel.stacked {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  height: 48%;
+  /* The header and a little more; the rest scrolls. */
+  min-height: 80px;
+  margin: 0 -2px -2px -10px;
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+  border-left: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #3a4150 transparent;
+}
+
+.hdlc-panel.stacked .hdlc-frames {
+  min-height: 96px;
 }
 
 .hdlc-head {
@@ -1460,6 +1628,16 @@ kbd {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.hdlc-files .row {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+/* When the row wraps (panel at its narrowest), the button stays at the right on its own line. */
+.hdlc-files .row > .grow + .btn {
+  margin-left: auto;
 }
 
 .hdlc-files .row + .row,
@@ -1640,7 +1818,17 @@ button.brand:hover span {
 }
 
 .script-chip {
+  display: inline-flex;
+  min-width: 0;
   max-width: 260px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* A long run name (e.g. "Simulator: a-very-long-name.twsim") gives way, not the right-hand items. */
+.script-name {
+  min-width: 0;
+  max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -1662,10 +1850,13 @@ button.brand:hover span {
 
 
 .script-panel {
+  position: relative;
   display: flex;
-  flex: none;
+  /* Height is set inline (dragged by its top edge); shrinks when the window is small. */
+  flex: 0 1 auto;
   flex-direction: column;
   height: 190px;
+  min-height: 80px;
   border-top: 1px solid var(--border);
   background: var(--panel);
 }
@@ -1738,7 +1929,13 @@ button.brand:hover span {
 .script-src {
   display: inline-block;
   min-width: 90px;
+  max-width: 160px;
   margin-right: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* An overflow:hidden inline-block sits on its bottom edge, not the text baseline. */
+  vertical-align: bottom;
   color: var(--text-faint);
 }
 
@@ -1953,6 +2150,43 @@ button.brand:hover span {
   color: var(--err);
 }
 
+/* A narrow panel (TftpPanel TFTP_STACK_WIDTH): the lists go under the settings and the body scrolls. */
+.tftp-panel.stacked .tftp-body {
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #3a4150 transparent;
+}
+
+.tftp-panel.stacked .tftp-settings {
+  width: auto;
+  overflow: visible;
+  border-right: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.tftp-panel.stacked .tftp-lists {
+  flex: none;
+}
+
+.tftp-panel.stacked .tftp-transfers,
+.tftp-panel.stacked .tftp-files {
+  flex: none;
+  min-height: 52px;
+  max-height: 150px;
+}
+
+.tftp-panel.stacked .tftp-transfer.failed .tftp-result {
+  max-width: 160px;
+}
+
+.tftp-panel.stacked .script-head > .tftp-state {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .tftp-bar {
   position: relative;
   width: 90px;
@@ -2119,4 +2353,634 @@ button.brand:hover span {
   color: var(--text-dim);
   font-size: 12px;
   cursor: pointer;
+}
+
+/* ---------- Simulator ---------- */
+
+.status-btn.sim-on {
+  color: var(--ok);
+}
+
+.sim-panel {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  height: 350px;
+  min-height: 150px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  font-size: 12px;
+}
+
+.sim-head {
+  height: 38px;
+  flex: none;
+}
+
+.sim-head > * {
+  flex: none;
+}
+
+.sim-head > .grow {
+  flex: 1;
+}
+
+/* The file name is the first thing to give way when the header is short of room. */
+.sim-head > .sim-file {
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 28px;
+  max-width: 220px;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.sim-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sim-dirty {
+  flex: none;
+  margin-left: 4px;
+  color: var(--warn);
+}
+
+.sim-state {
+  color: var(--text-dim);
+}
+
+.sim-state.on {
+  color: var(--ok);
+}
+
+.sim-restart {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.sim-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+}
+
+.sim-tools .btn.small {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.sim-panel .btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.sim-log {
+  margin-left: 8px;
+  white-space: nowrap;
+  color: var(--text-dim);
+}
+
+.sim-split {
+  gap: 0;
+}
+
+.sim-split > .btn:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.sim-split > .btn.sim-split-arrow {
+  padding: 0 4px;
+  border-left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.popover.down {
+  top: calc(100% + 4px);
+  left: 0;
+}
+
+.sim-recent {
+  width: 340px;
+}
+
+.sim-recent .menu-item.two-line > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Never less than the dot and "N problems"; the message after the colon is what shrinks. */
+.sim-head > .sim-problems-badge {
+  flex: 0 1 auto;
+  min-width: 120px;
+}
+
+.sim-problems-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 360px;
+  height: 24px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 1px solid rgba(240, 98, 107, 0.45);
+  border-radius: 6px;
+  background: rgba(240, 98, 107, 0.1);
+  color: var(--err);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sim-problems-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--err);
+}
+
+.sim-problems-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sim-export-icon {
+  display: none;
+}
+
+/* Header tiers: see useFitTier (fitTier.ts) and HEADER_TIERS in SimulatorPanel.tsx. */
+.sim-panel.tight .sim-log {
+  margin-left: 4px;
+}
+
+.sim-panel.tight .sim-log > span {
+  display: none;
+}
+
+.sim-panel.narrow .sim-head {
+  gap: 4px;
+  padding-right: 4px;
+  padding-left: 8px;
+}
+
+.sim-panel.narrow .sim-tools {
+  gap: 3px;
+  margin-left: 0;
+}
+
+.sim-panel.narrow .sim-tools .btn.small {
+  padding: 0 5px;
+}
+
+.sim-panel.narrow .sim-head > .sim-problems-badge {
+  padding: 0 6px;
+}
+
+.sim-panel.narrow .sim-head > .sim-title,
+.sim-panel.narrow .sim-head > .sim-file,
+.sim-panel.narrow .sim-state,
+.sim-panel.narrow .sim-export-label {
+  display: none;
+}
+
+.sim-panel.narrow .sim-export-icon {
+  display: block;
+}
+
+.sim-panel.narrow .sim-head > .sim-problems-badge {
+  min-width: 0;
+}
+
+/* Just the red dot (the message is in the badge's tooltip). */
+.sim-panel.narrow .sim-problems-text {
+  display: none;
+}
+
+.sim-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sim-rules {
+  flex: 0 1 auto;
+  max-height: 48%;
+  /* the header and two rules, also in a short panel */
+  min-height: 88px;
+  overflow: auto;
+  border-bottom: 1px solid var(--border);
+}
+
+.sim-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.sim-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 4px 6px;
+  background: var(--panel-2);
+  color: var(--text-faint);
+  font-weight: 600;
+  text-align: left;
+}
+
+.sim-table td {
+  padding: 2px 6px;
+  border-top: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.sim-table tr.selected td {
+  background: var(--accent-soft);
+}
+
+.sim-table tr.off td:not(.sim-c-on):not(.sim-c-move) {
+  opacity: 0.5;
+}
+
+.sim-table tbody tr {
+  cursor: default;
+}
+
+.sim-c-on {
+  width: 36px;
+  text-align: center;
+}
+
+.sim-c-n {
+  width: 34px;
+}
+
+.sim-c-n.bad {
+  color: var(--err);
+  font-weight: 700;
+}
+
+.sim-c-when {
+  width: 330px;
+}
+
+.sim-c-if {
+  width: 92px;
+}
+
+.sim-c-hits {
+  width: 64px;
+  text-align: right;
+}
+
+.sim-c-move {
+  width: 92px;
+  white-space: nowrap;
+}
+
+.sim-c-move .icon-btn {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
+}
+
+.sim-panel .icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: transparent;
+}
+
+.sim-do {
+  overflow: hidden;
+  color: var(--text-dim);
+  font-family: var(--mono-font);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sim-panel .input.small {
+  height: 24px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+
+.sim-panel .input.invalid,
+.sim-panel .input.invalid:focus {
+  border-color: var(--err);
+  box-shadow: 0 0 0 2px rgba(240, 98, 107, 0.25);
+}
+
+.sim-pattern {
+  display: inline-flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sim-table .sim-pattern {
+  display: flex;
+}
+
+.sim-kind {
+  width: 96px;
+  flex: none;
+}
+
+.sim-value {
+  flex: 1;
+  min-width: 80px;
+}
+
+.sim-rules-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 8px;
+}
+
+.sim-editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sim-empty {
+  align-items: center;
+  justify-content: center;
+}
+
+.sim-editor-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 8px 4px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel-2);
+}
+
+.sim-editor-title {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sim-editor-head .menu-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sim-actions {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 0 8px;
+  overflow: auto;
+}
+
+.sim-none {
+  padding: 6px 12px;
+}
+
+.sim-action {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding-right: 6px;
+}
+
+.sim-action:hover {
+  background: var(--panel-2);
+}
+
+.sim-action.repeat .sim-action-type {
+  color: var(--accent);
+}
+
+.sim-action-type {
+  flex: none;
+  width: 104px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.sim-action-type.bad {
+  color: var(--err);
+}
+
+.sim-text {
+  flex: 1;
+  max-width: 520px;
+}
+
+.sim-action .sim-pattern {
+  flex: 0 1 360px;
+}
+
+.sim-until {
+  width: 96px;
+}
+
+.sim-unit {
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.sim-action-moves {
+  display: inline-flex;
+  flex: none;
+}
+
+.sim-action-moves .icon-btn {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
+}
+
+.sim-error {
+  padding-right: 8px;
+  padding-bottom: 3px;
+  color: var(--err);
+}
+
+.sim-inside {
+  padding-top: 2px;
+  padding-bottom: 4px;
+}
+
+/*
+ * A narrow panel (SimulatorPanel COMPACT_WIDTH). The rule table narrows its
+ * columns and, when still too wide, scrolls sideways inside its area with On and
+ * # kept in place (opaque cells, so nothing shows through them). The action rows
+ * wrap their fields; the move buttons stay at the row's end.
+ */
+.sim-panel.compact .sim-table {
+  min-width: 580px;
+}
+
+.sim-panel.compact .sim-table th,
+.sim-panel.compact .sim-table td {
+  padding-right: 4px;
+  padding-left: 4px;
+}
+
+.sim-panel.compact .sim-c-on {
+  width: 28px;
+}
+
+.sim-panel.compact .sim-c-n {
+  width: 28px;
+}
+
+.sim-panel.compact .sim-c-when {
+  width: 200px;
+}
+
+.sim-panel.compact .sim-kind {
+  width: 84px;
+}
+
+.sim-panel.compact .sim-table .sim-value {
+  min-width: 60px;
+}
+
+.sim-panel.compact .sim-c-if {
+  width: 88px;
+}
+
+.sim-panel.compact .sim-c-hits {
+  width: 44px;
+}
+
+.sim-panel.compact .sim-c-move {
+  width: 76px;
+}
+
+.sim-panel.compact .sim-table .sim-c-on,
+.sim-panel.compact .sim-table .sim-c-n {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--panel);
+}
+
+.sim-panel.compact .sim-table .sim-c-n {
+  left: 28px;
+}
+
+.sim-panel.compact .sim-table th.sim-c-on,
+.sim-panel.compact .sim-table th.sim-c-n {
+  z-index: 2;
+  background: var(--panel-2);
+}
+
+.sim-panel.compact .sim-table tr.selected td.sim-c-on,
+.sim-panel.compact .sim-table tr.selected td.sim-c-n {
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--panel);
+}
+
+/* Half opacity would let the scrolled cells show through: dim the text instead. */
+.sim-panel.compact .sim-table tr.off td.sim-c-n {
+  opacity: 1;
+  color: var(--text-faint);
+}
+
+.sim-panel.compact .sim-editor-head {
+  gap: 8px;
+}
+
+/* The placeholder hint gives way first; the title only when it alone leaves no room for Add action. */
+.sim-panel.compact .sim-editor-title {
+  flex: none;
+  max-width: calc(100% - 130px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sim-panel.compact .sim-editor-head .menu-hint {
+  min-width: 0;
+}
+
+.sim-panel.compact .sim-editor-head > .popover-anchor {
+  flex: none;
+}
+
+.sim-panel.compact .sim-action {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+.sim-panel.compact .sim-action-type {
+  width: 96px;
+}
+
+/* On a line of their own when the fields wrap, still at the right. */
+.sim-panel.compact .sim-action-moves {
+  margin-left: auto;
+}
+
+/* The spacer would take half the free space; the fields (up to their max) and the moves' auto margin share it instead. */
+.sim-panel.compact .sim-action > .grow {
+  flex: none;
+}
+
+.sim-panel.compact .sim-text {
+  flex: 1 1 120px;
+  min-width: 120px;
+  max-width: 520px;
+}
+
+.sim-panel.compact .sim-action .sim-pattern {
+  flex: 1 1 200px;
+}
+
+.sim-panel.compact .sim-action .sim-value {
+  min-width: 60px;
+}
+
+/* Fixed, placed from the button's rectangle when it opens (AddMenu): the panel body clips anything absolute. */
+.sim-add-menu {
+  position: fixed;
+  width: 300px;
+  overflow-y: auto;
+}
+
+/* ---------- Panel height (drag the top edge) ---------- */
+
+.panel-resize {
+  position: absolute;
+  top: -3px;
+  right: 0;
+  left: 0;
+  z-index: 5;
+  height: 7px;
+  cursor: row-resize;
+}
+
+.panel-resize:hover,
+body.resizing-rows .panel-resize:active {
+  background: linear-gradient(transparent 2px, var(--accent) 2px, var(--accent) 4px, transparent 4px);
+}
+
+body.resizing-rows,
+body.resizing-rows * {
+  cursor: row-resize !important;
+  user-select: none !important;
 }

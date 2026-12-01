@@ -2,7 +2,8 @@
 
 A clean, fast terminal for **Serial, SSH, Telnet and raw TCP**, built for embedded and network engineers.
 Desktop app for Windows and Linux (Tauri 2 + Rust backend + xterm.js frontend), tested on Windows 11 and
-Ubuntu 22.04 to 26.04. There is no macOS build.
+on Ubuntu 26.04 (development); the Linux packages are tested on clean Ubuntu 22.04 and 24.04. There is no
+macOS build.
 
 ![TermWorker main window with saved sessions and a connected console](docs/images/main.png)
 
@@ -34,11 +35,14 @@ as described in [SECURITY.md](SECURITY.md).
 | **HDLC frames** | RFC 1662 async HDLC (7E flags, 7D escapes, FCS-16/FCS-32, optional FF 03): received frames listed in a side panel with time, length and FCS check while console text between them stays in the terminal · send a frame from hex or text · send a file as a run of frames (size and gap per frame) · save received payloads to a file |
 | **Sessions** | Tabs · saved sessions with search · quick connect (`COM3 115200`, `root@10.0.0.1`, `telnet host:2323`, `raw host:5000`) · press Enter to reconnect a dropped session |
 | **Scripts** | JavaScript (built-in QuickJS engine, nothing to install): `waitFor` with strings or regular expressions and timeouts, `command()` that returns a command's output, several sessions in one script (e.g. serial console + SSH), file transfer, HDLC frames, raw bytes for binary protocols (`bytes.read`, `bytes.readUntil`), DTR/RTS, logging, input dialogs, PASS/FAIL results · errors point at the script line · Stop ends any script · TypeScript definitions for editor completion ([docs/SCRIPTING.md](docs/SCRIPTING.md), [examples/scripts/](examples/scripts/)) |
+| **Simulator** | Answers for a device on the open tab (serial, TCP, SSH, Telnet): a rule table, no coding. A rule fires when the received bytes end with its pattern (text, control character, hex bytes with `??` for any byte, one byte, or on start; the first matching rule in the table wins) and then runs a list of actions: send text or hex with placeholders for the loop counter and the received bytes (`{i}`, `{rx[2]}`), sleep, repeat N times or until a pattern arrives, wait for a pattern with a timeout, log, stop · per-rule choice to ignore or queue a match while the rule is still running · hit counts · rules saved as `.twsim` files · **Export as script** turns the table into a readable script · the same engine from scripts: `tab.simulator()` with `sim.on(pattern, fn)`, `sim.hex()`, `sim.stats()` ([docs/SCRIPTING.md](docs/SCRIPTING.md), [examples/scripts/simulator.js](examples/scripts/simulator.js)) |
 | **TFTP server** | Built in, for U-Boot `tftpboot` and busybox `tftp`: serves one folder (RFC 1350 with blksize, timeout and tsize options) · uploads only when turned on, never over an existing file, never outside the folder · lists this PC's addresses and types `setenv serverip …` into the tab · warns when the PC's address goes away (a board reboot can drop the DHCP lease) · transfers with progress and speed · also from scripts (`tftp.start`, `tftp.waitFor`) · on Linux, port 69 needs permission (or use a port above 1023 with `setenv tftpdstp`) |
 | **PC network adapters** | Give the adapter cabled to a board a static address on the board's network, or put it back on DHCP, from the app (Windows: netsh after a UAC prompt; Linux: NetworkManager) · "Board link: no internet route" keeps the board from becoming the PC's default route · TermWorker remembers what it changed and can restore the previous setting |
 
 Passwords and passphrases are never written to disk. TermWorker sends nothing over the network on its own:
 no update checks, no telemetry.
+
+![TermWorker's simulator answering AT commands and a hex frame from a rule table, with hit counts](docs/images/simulator.png)
 
 ## Loading an image into U-Boot
 

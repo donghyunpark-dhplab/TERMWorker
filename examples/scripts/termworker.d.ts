@@ -45,6 +45,66 @@ interface Transfer {
   receive(opts?: { dir?: string; file?: string }): Promise<TransferResult>;
 }
 
+/** What a simulator pattern can be: text (UTF-8), one byte, bytes, or sim.hex("AA ?? 01"). */
+type SimPattern = string | number | number[] | Uint8Array | SimHexPattern;
+
+/** Made by sim.hex(): bytes where ?? matches any byte. */
+interface SimHexPattern {
+  readonly bytes: (number | null)[];
+  readonly length: number;
+}
+
+interface SimMatch {
+  /** The bytes that matched (as long as the pattern; ?? holds what came). Empty for onStart. */
+  bytes: Uint8Array;
+  /** The rule's number. */
+  rule: number;
+  /** Sends exactly these bytes (a string as UTF-8, no Enter conversion); logged as TX of this rule. */
+  send(data: Bytes): void;
+  /** "HH:MM:SS.mmm #rule …" in the output panel. */
+  log(...values: unknown[]): void;
+}
+
+interface SimRuleOptions {
+  /** A match while the rule still runs: "ignore" it (default) or "queue" it for after. */
+  ifRunning?: "ignore" | "queue";
+  /** The rule's number (default: one more than the highest so far). */
+  rule?: number;
+}
+
+/**
+ * A device simulator on a session (docs/SIMULATOR.md). Each received byte is
+ * added to a buffer; the first rule (in the order of on()) whose pattern the
+ * buffer ends with runs, and the buffer is emptied. Put longer patterns first.
+ */
+interface Simulator {
+  /** True between run() and stop(). */
+  readonly running: boolean;
+  /** "AA 55 ?? 01": a pattern where ?? is any byte. */
+  hex(spec: string): SimHexPattern;
+  /** Returns the rule number. */
+  on(pattern: SimPattern, fn: (m: SimMatch) => unknown, opts?: SimRuleOptions): number;
+  /** Runs `fn` once when the simulator starts. */
+  onStart(fn: (m: SimMatch) => unknown, opts?: SimRuleOptions): number;
+  /** Starts answering; settles when stopped (stop(), or the Stop button ends the script). */
+  run(): Promise<void>;
+  stop(): void;
+  /** Matches per rule since run(). */
+  stats(): { rule: number; hits: number }[];
+  /** sleep() that ends the rule (ScriptStopped) when the simulator stops. */
+  sleep(ms: number): Promise<void>;
+  /** One turn of the event loop: lets other rules and Stop run during a loop without sleeps. */
+  yield(): Promise<void>;
+  /** The next bytes ending with `pattern` received from now on (rules still see them). TimeoutError after `timeout` ms; 0 or none waits on. */
+  waitFor(pattern: SimPattern, opts?: { timeout?: number }): Promise<Uint8Array>;
+  /** `hit` turns true once `pattern` is received after this call. */
+  latch(pattern: SimPattern): { readonly hit: boolean; cancel(): void };
+  /** Bytes from parts: a string (UTF-8), a number (one byte, & 0xFF), bytes. */
+  cat(...parts: (string | number | number[] | Uint8Array)[]): Uint8Array;
+  /** bytes[n]; a negative n counts from the end; throws RangeError outside. */
+  at(bytes: Uint8Array, n: number): number;
+}
+
 interface Session {
   readonly id: string;
   name: string;
@@ -115,6 +175,8 @@ interface Session {
   readonly ymodem: Transfer;
   readonly xmodem: Transfer;
   readonly xmodem1k: Transfer;
+  /** A device simulator answering what this session receives. */
+  simulator(opts?: { log?: boolean }): Simulator;
   readonly hdlc: {
     enable(opts?: { fcs?: 16 | 32 | 0; addressControl?: boolean; escapeControlChars?: boolean; maxFrame?: number }): Promise<void>;
     disable(): Promise<void>;
@@ -243,6 +305,8 @@ declare function print(...values: unknown[]): void;
 declare function stripAnsi(text: string): string;
 /** "7E 01 02" */
 declare function hex(bytes: Uint8Array | number[]): string;
+/** "01 02 0A" (spaces, commas, 0x optional) → bytes. The opposite of hex(). */
+declare function fromHex(spec: string): Uint8Array;
 declare const args: string[];
 
 declare class TimeoutError extends Error {}

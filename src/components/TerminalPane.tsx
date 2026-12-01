@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 
 import { formatBytes, formatDuration, PROTOCOL_LABEL } from "../lib/transfer";
 import type { TermSession } from "../terminal/TermSession";
+import { useElementWidth } from "./fitTier";
 import { HdlcPanel } from "./HdlcPanel";
 import { IconChevronDown, IconChevronUp, IconClose, IconSearch, IconTransfer } from "./Icons";
 
@@ -12,9 +13,49 @@ interface Props {
   onCloseFind: () => void;
 }
 
+/**
+ * The HDLC panel sits beside the terminal only while the terminal keeps this
+ * many columns next to it at its narrowest; otherwise it goes under the terminal.
+ */
+const SIDE_MIN_COLS = 60;
+/** The HDLC panel's narrowest width beside the terminal (styles.css .hdlc-panel min-width). */
+const HDLC_SIDE_MIN = 300;
+/** The pane's left and right padding and the gap before the panel (styles.css). */
+const SIDE_EXTRA = 10 + 2 + 8;
+/** xterm's scrollbar, which FitAddon leaves out of the columns. */
+const SCROLLBAR = 14;
+/** Width of a terminal cell before xterm has measured one: the 14 px font is about this wide. */
+const CELL_FALLBACK = 8.4;
+
+/** Width of one terminal cell in CSS pixels, read from xterm's screen (cols × cell wide). */
+function cellWidth(session: TermSession): number {
+  const screen = session.term.element?.querySelector<HTMLElement>(".xterm-screen");
+  const w = screen ? parseFloat(screen.style.width) : NaN;
+  const cols = session.term.cols;
+  return w > 0 && cols > 0 ? w / cols : CELL_FALLBACK;
+}
+
+/**
+ * Side by side or stacked, from the pane's own width (not the window's): side by
+ * side while the panel at its narrowest still leaves the terminal SIDE_MIN_COLS
+ * columns. A hidden pane (width 0) keeps the layout it had. Returns the layout
+ * and, side by side, the terminal's least width so the panel narrows first.
+ */
+function useHdlcLayout(pane: RefObject<HTMLElement | null>, session: TermSession) {
+  const width = useElementWidth(pane);
+  const [stacked, setStacked] = useState(false);
+  const minTerm = Math.ceil(SIDE_MIN_COLS * cellWidth(session)) + SCROLLBAR;
+  const next = width > 0 ? width < minTerm + SIDE_EXTRA + HDLC_SIDE_MIN : stacked;
+  if (next !== stacked) setStacked(next); // React re-renders at once, before the browser paints
+  return { stacked, minTerm };
+}
+
 export function TerminalPane({ session, active, findOpen, onCloseFind }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const paneRef = useRef<HTMLDivElement>(null);
   useSyncExternalStore(session.subscribe, session.getSnapshot);
+  const hdlc = session.hdlcPanelOpen;
+  const { stacked, minTerm } = useHdlcLayout(paneRef, session);
 
   useEffect(() => {
     if (hostRef.current) session.attach(hostRef.current);
@@ -27,9 +68,12 @@ export function TerminalPane({ session, active, findOpen, onCloseFind }: Props) 
   }, [active, session]);
 
   return (
-    <div className={`terminal-pane ${active ? "" : "hidden"} ${session.hdlcPanelOpen ? "with-side" : ""}`}>
-      <div ref={hostRef} className="terminal-host" />
-      {session.hdlcPanelOpen && <HdlcPanel session={session} />}
+    <div
+      ref={paneRef}
+      className={`terminal-pane ${active ? "" : "hidden"} ${hdlc ? (stacked ? "with-below" : "with-side") : ""}`}
+    >
+      <div ref={hostRef} className="terminal-host" style={hdlc && !stacked ? { minWidth: minTerm } : undefined} />
+      {hdlc && <HdlcPanel session={session} stacked={stacked} />}
       <TransferPanel session={session} />
       {active && findOpen && (
         <FindBar

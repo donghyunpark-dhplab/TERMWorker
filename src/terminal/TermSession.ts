@@ -43,6 +43,8 @@ const GREEN = "\x1b[0;32m";
 const RESET = "\x1b[0m";
 /** Frames kept for the HDLC panel per tab. */
 const HDLC_MAX_FRAMES = 2000;
+/** Terminal size changes reach the backend at most this often (the last one always does). */
+const RESIZE_MS = 100;
 
 let tabCounter = 0;
 
@@ -100,6 +102,8 @@ export class TermSession {
   private snapshot = 0;
   private resizeObserver: ResizeObserver | null = null;
   private fitFrame = 0;
+  private resizeTimer: number | null = null;
+  private resizePending = false;
   /** A script waiting for the running transfer to end. */
   private transferWaiter: { resolve: (r: TransferResult) => void; reject: (e: Error) => void } | null = null;
 
@@ -125,6 +129,10 @@ export class TermSession {
       rescaleOverlappingGlyphs: true,
       customGlyphs: true,
     });
+    // Alt+F4: let the browser/OS close the window; xterm would swallow it and send ESC [1;3S.
+    this.term.attachCustomKeyEventHandler(
+      (e) => !(e.type === "keydown" && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key === "F4"),
+    );
     this.term.loadAddon(this.fit);
     this.term.loadAddon(this.search);
     this.term.loadAddon(new Unicode11Addon());
@@ -135,7 +143,7 @@ export class TermSession {
     this.term.onResize(({ cols, rows }) => {
       this.cols = cols;
       this.rows = rows;
-      if (this.backendId !== null) api.resize(this.backendId, cols, rows).catch(() => {});
+      this.tellSize();
       this.emit();
     });
     this.term.onTitleChange((t) => {
@@ -204,6 +212,32 @@ export class TermSession {
   focus() {
     this.fitNow();
     this.term.focus();
+  }
+
+  /**
+   * The backend (and an SSH or Telnet server) hears the terminal size at most every
+   * RESIZE_MS: dragging a panel edge or the window resizes on every frame. The
+   * last size always goes out.
+   */
+  private tellSize() {
+    const send = () => {
+      if (this.backendId !== null) api.resize(this.backendId, this.cols, this.rows).catch(() => {});
+    };
+    if (this.resizeTimer !== null) {
+      this.resizePending = true; // the timer sends the latest size
+      return;
+    }
+    send();
+    const tick = () => {
+      if (!this.resizePending) {
+        this.resizeTimer = null;
+        return;
+      }
+      this.resizePending = false;
+      send();
+      this.resizeTimer = window.setTimeout(tick, RESIZE_MS);
+    };
+    this.resizeTimer = window.setTimeout(tick, RESIZE_MS);
   }
 
   private scheduleFit() {
@@ -716,6 +750,7 @@ export class TermSession {
     this.resizeObserver?.disconnect();
     cancelAnimationFrame(this.fitFrame);
     clearTimeout(this.hdlcRedraw);
+    if (this.resizeTimer !== null) clearTimeout(this.resizeTimer);
     this.term.dispose();
     this.element.remove();
     this.listeners.clear();

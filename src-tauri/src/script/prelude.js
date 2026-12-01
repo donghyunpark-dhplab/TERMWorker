@@ -255,6 +255,361 @@ function parseKeys(spec) {
 const LOG_MODES = { timestamp: "timestamped", timestamped: "timestamped", text: "text", raw: "raw" };
 const FCS = { 0: "none", none: "none", 16: "fcs16", fcs16: "fcs16", 32: "fcs32", fcs32: "fcs32" };
 
+// ---------------------------------------------------------------- simulator
+
+/** Matches waiting to run, per Queue rule; past this new matches are dropped. */
+const SIM_MAX_QUEUE = 1000;
+/** Hit counts reach the UI at most this often. */
+const SIM_REPORT_MS = 150;
+
+const pad = (n, w = 2) => String(n).padStart(w, "0");
+
+/** "12:03:04.567", local time. */
+function clock() {
+  const d = new Date();
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
+}
+
+/** "AA 55 ?? 01", "0xAA,0x55", "AA55??01" → bytes, `null` for ?? (any byte) when `wild`. */
+function parseHexSpec(spec, wild, fn) {
+  const text = String(spec).replace(/0x/gi, " ").replace(/[,;:_-]/g, " ").trim();
+  const out = [];
+  for (const group of text ? text.split(/\s+/) : []) {
+    if (group.length % 2 || !/^(?:[0-9a-fA-F]{2}|\?\?)+$/.test(group)) {
+      throw new SyntaxError(`${fn}: "${group}" is not hex bytes${wild ? " (or ?? for any byte)" : ""}`);
+    }
+    for (let i = 0; i < group.length; i += 2) {
+      const pair = group.slice(i, i + 2);
+      if (pair === "??") {
+        if (!wild) throw new SyntaxError(`${fn}: ?? (any byte) only works in patterns`);
+        out.push(null);
+      } else out.push(parseInt(pair, 16));
+    }
+  }
+  if (!out.length) throw new SyntaxError(`${fn}: no bytes in "${spec}"`);
+  return out;
+}
+
+/** "01 02 0A" → Uint8Array. The opposite of hex(). */
+function fromHex(spec) {
+  return Uint8Array.from(parseHexSpec(spec, false, "fromHex"));
+}
+
+/** Bytes to match at the end of what was received; `null` matches any byte. */
+class SimPattern {
+  constructor(bytes) {
+    this.bytes = bytes;
+  }
+
+  get length() {
+    return this.bytes.length;
+  }
+
+  /** Does `tail` (an array of bytes) end with this pattern? */
+  endOf(tail) {
+    const p = this.bytes;
+    const off = tail.length - p.length;
+    if (off < 0) return false;
+    for (let i = 0; i < p.length; i++) if (p[i] !== null && tail[off + i] !== p[i]) return false;
+    return true;
+  }
+
+  toString() {
+    return this.bytes.map((b) => (b === null ? "??" : pad(b.toString(16).toUpperCase()))).join(" ");
+  }
+}
+
+function simPattern(p, fn) {
+  if (p instanceof SimPattern) return p;
+  let bytes;
+  if (typeof p === "number") {
+    if (!Number.isInteger(p) || p < 0 || p > 255) throw new RangeError(`${fn}: a number pattern is one byte, 0–255`);
+    bytes = [p];
+  } else if (typeof p === "string") bytes = tw.utf8(p);
+  else if (p instanceof Uint8Array || Array.isArray(p)) bytes = Array.from(p, (b) => (b === null ? null : b & 0xff));
+  else throw new TypeError(`${fn}: a pattern is a string, a byte, an array of bytes or sim.hex("…")`);
+  if (!bytes.length) throw new TypeError(`${fn}: empty pattern`);
+  return new SimPattern(bytes);
+}
+
+/** Watches the received bytes for one pattern, from the moment it is made. */
+class SimWatch {
+  constructor(pattern, onMatch) {
+    this.pattern = pattern;
+    this.tail = [];
+    this.onMatch = onMatch;
+  }
+
+  feed(b) {
+    this.tail.push(b);
+    if (this.tail.length > this.pattern.length) this.tail.shift();
+    if (this.pattern.endOf(this.tail)) {
+      const bytes = Uint8Array.from(this.tail);
+      this.tail = [];
+      this.onMatch(bytes);
+    }
+  }
+}
+
+let simCount = 0;
+
+class Simulator {
+  constructor(session, opts = {}) {
+    this.session = session;
+    this.id = ++simCount;
+    /** Log matches (RX) and sent bytes (TX) to the output panel. */
+    this.log = !!opts.log;
+    this.running = false;
+    this.stopped = false;
+    this._rules = [];
+    this._tail = [];
+    this._maxLen = 0;
+    this._watches = new Set();
+    /** Sleeps and waits to end when the simulator stops. */
+    this._pending = new Set();
+    this._txRule = 0;
+    this._reportTimer = null;
+    this._done = null;
+    this._unsub = [];
+  }
+
+  /** "AA 55 ?? 01": a pattern where ?? is any byte. */
+  hex(spec) {
+    return new SimPattern(parseHexSpec(spec, true, "sim.hex"));
+  }
+
+  /** Runs `fn(m)` when the received bytes end with `pattern`. Returns the rule number. */
+  on(pattern, fn, opts = {}) {
+    return this._add(simPattern(pattern, "sim.on"), fn, opts);
+  }
+
+  /** Runs `fn(m)` once when the simulator starts (m.bytes is empty). */
+  onStart(fn, opts = {}) {
+    return this._add(null, fn, opts);
+  }
+
+  _add(pattern, fn, opts) {
+    if (typeof fn !== "function") throw new TypeError("sim.on: expected a function");
+    const ifRunning = opts.ifRunning ?? "ignore";
+    if (ifRunning !== "ignore" && ifRunning !== "queue") throw new TypeError('sim.on: ifRunning is "ignore" or "queue"');
+    const n = opts.rule ?? this._rules.reduce((max, r) => Math.max(max, r.n), 0) + 1;
+    const rule = { n, pattern, fn, queue: ifRunning === "queue", hits: 0, busy: false, waiting: [] };
+    this._rules.push(rule);
+    if (pattern) this._maxLen = Math.max(this._maxLen, pattern.length);
+    if (!pattern && this.running) this._hit(rule, new Uint8Array(0));
+    return n;
+  }
+
+  /** Starts answering. Settles when the simulator is stopped (sim.stop(), a rule's Stop, or the Stop button). */
+  run() {
+    if (this._done) return this._done.promise;
+    let resolve;
+    const promise = new Promise((r) => (resolve = r));
+    this._done = { promise, resolve };
+    this.running = true;
+    this._unsub.push(this.session.bytes.onData((chunk) => this._feed(chunk)));
+    this._unsub.push(this.session._subscribe(this.session._onSend, (bytes) => this._sentLog(bytes)));
+    this._report();
+    for (const r of [...this._rules]) if (!r.pattern) this._hit(r, new Uint8Array(0));
+    return promise;
+  }
+
+  stop() {
+    if (this.stopped) return;
+    this.running = false;
+    this.stopped = true;
+    this._unsub.forEach((fn) => fn());
+    this._unsub = [];
+    this._watches.clear();
+    for (const p of [...this._pending]) p.end();
+    for (const r of this._rules) r.waiting = [];
+    cancelTimer(this._reportTimer);
+    this._report();
+    this._done?.resolve();
+  }
+
+  /** Matches per rule since run(). */
+  stats() {
+    return this._rules.map((r) => ({ rule: r.n, hits: r.hits }));
+  }
+
+  // --- helpers for rule code (what the rule table generates)
+
+  /** Like sleep(), but ends the rule's run (ScriptStopped) when the simulator stops. */
+  sleep(ms) {
+    return this._wait((resolve) => (ms > 0 ? timer(Number.isFinite(ms) ? ms : 2 ** 31, resolve) : timer(0, resolve)));
+  }
+
+  /** Lets other rules and Stop run: one turn of the event loop. */
+  yield() {
+    return this._wait((resolve) => timer(0, resolve));
+  }
+
+  /**
+   * The next bytes ending with `pattern`, received from now on. Rules still see
+   * those bytes. Throws TimeoutError after `timeout` ms (0: no limit; the default).
+   */
+  waitFor(pattern, opts = {}) {
+    const p = simPattern(pattern, "sim.waitFor");
+    const timeout = opts.timeout ?? 0;
+    const error = new TimeoutError(`Wait for ${p} timed out after ${timeout} ms`);
+    error.simWait = true;
+    let watch = null;
+    let limit = null;
+    return this._wait(
+      (resolve, reject) => {
+        watch = new SimWatch(p, (bytes) => resolve(bytes));
+        this._watches.add(watch);
+        if (timeout > 0 && Number.isFinite(timeout)) limit = timer(timeout, () => reject(error));
+        return limit;
+      },
+      () => this._watches.delete(watch),
+    );
+  }
+
+  /** `latch.hit` turns true once `pattern` has been received after this call (Repeat until). */
+  latch(pattern) {
+    const p = simPattern(pattern, "sim.latch");
+    const latch = {
+      hit: false,
+      cancel: () => this._watches.delete(watch),
+    };
+    const watch = new SimWatch(p, () => {
+      latch.hit = true;
+      latch.cancel();
+    });
+    if (!this.stopped) this._watches.add(watch);
+    return latch;
+  }
+
+  /** Bytes from parts: a string (UTF-8), a number (one byte), bytes. */
+  cat(...parts) {
+    const out = [];
+    for (const part of parts) {
+      if (typeof part === "number") out.push(part & 0xff);
+      else for (const b of toBytes(part)) out.push(b);
+    }
+    return Uint8Array.from(out);
+  }
+
+  /** `bytes[n]`; a negative `n` counts from the end. */
+  at(bytes, n) {
+    const i = n < 0 ? bytes.length + n : n;
+    if (!(i >= 0 && i < bytes.length)) {
+      throw new RangeError(`{rx[${n}]} is out of range: rx has ${bytes.length} byte${bytes.length === 1 ? "" : "s"}`);
+    }
+    return bytes[i];
+  }
+
+  // --- inside
+
+  /** A promise that ends with ScriptStopped if the simulator stops first. `start` returns its timer. */
+  _wait(start, cleanup = () => {}) {
+    if (this.stopped) return Promise.reject(new ScriptStopped());
+    return new Promise((resolve, reject) => {
+      let t = null;
+      const p = {
+        end: () => finish(reject, new ScriptStopped()),
+      };
+      const finish = (fn, v) => {
+        if (!this._pending.delete(p)) return;
+        cancelTimer(t);
+        cleanup();
+        fn(v);
+      };
+      this._pending.add(p);
+      t = start((v) => finish(resolve, v), (e) => finish(reject, e));
+    });
+  }
+
+  _feed(chunk) {
+    for (let i = 0; i < chunk.length && this.running; i++) {
+      const b = chunk[i];
+      for (const w of [...this._watches]) w.feed(b);
+      const tail = this._tail;
+      tail.push(b);
+      if (tail.length > this._maxLen) tail.shift();
+      for (const r of this._rules) {
+        if (r.pattern && r.pattern.endOf(tail)) {
+          const bytes = Uint8Array.from(tail.slice(tail.length - r.pattern.length));
+          this._tail = [];
+          this._hit(r, bytes);
+          break;
+        }
+      }
+    }
+  }
+
+  _hit(rule, bytes) {
+    rule.hits++;
+    this._changed();
+    const busy = rule.busy;
+    if (this.log && rule.pattern) {
+      const note = !busy ? "" : rule.queue ? "  (queued: rule still running)" : "  (ignored: rule still running)";
+      print(`${clock()} #${rule.n} RX ${hex(bytes)}${note}`);
+    }
+    if (!busy) this._exec(rule, bytes);
+    else if (rule.queue) {
+      if (rule.waiting.length < SIM_MAX_QUEUE) rule.waiting.push(bytes);
+      else printError(`${clock()} #${rule.n}: ${SIM_MAX_QUEUE} matches already queued, this one is dropped`);
+    }
+  }
+
+  async _exec(rule, bytes) {
+    rule.busy = true;
+    const m = {
+      bytes,
+      rule: rule.n,
+      send: (data) => this._send(rule.n, data),
+      log: (...values) => print(`${clock()} #${rule.n} ${values.map(show).join(" ")}`),
+    };
+    try {
+      await rule.fn(m);
+    } catch (e) {
+      if (e instanceof ScriptStopped) {
+        // the simulator stopped
+      } else if (e instanceof TimeoutError && e.simWait) {
+        print(`${clock()} #${rule.n} ${e.message}`);
+      } else {
+        const where = String(e?.stack ?? "")
+          .split("\n")
+          .filter((l) => l.trim() && !l.includes("prelude.js"));
+        printError([`#${rule.n}: ${show(e)}`, ...where].join("\n"));
+      }
+    } finally {
+      rule.busy = false;
+      const next = rule.waiting.shift();
+      if (next && this.running) this._exec(rule, next);
+    }
+  }
+
+  _send(n, data) {
+    if (this.stopped) throw new ScriptStopped();
+    this._txRule = n;
+    try {
+      this.session.sendBytes(data);
+    } finally {
+      this._txRule = 0;
+    }
+  }
+
+  _sentLog(bytes) {
+    if (this.log && this.running) print(`${clock()}${this._txRule ? ` #${this._txRule}` : ""} TX ${hex(bytes)}`);
+  }
+
+  _changed() {
+    if (this._reportTimer) return;
+    this._reportTimer = timer(SIM_REPORT_MS, () => {
+      this._reportTimer = null;
+      this._report();
+    });
+  }
+
+  _report() {
+    tw.notify("sim", JSON.stringify({ sim: this.id, tab: this.session.id, running: this.running, hits: this.stats() }));
+  }
+}
+
 // ---------------------------------------------------------------- sessions
 
 class Session {
@@ -279,6 +634,8 @@ class Session {
     this._bin = new ByteBuffer();
     this._binWaiters = [];
     this._onBytes = new Set();
+    /** Told what is sent (simulator logs). */
+    this._onSend = new Set();
 
     this.bytes = {
       /** Exactly `count` bytes. */
@@ -483,20 +840,37 @@ class Session {
 
   // --- sending
 
+  _sent(data) {
+    if (!this._onSend.size) return;
+    const bytes = typeof data === "string" ? tw.utf8(data) : data;
+    for (const fn of this._onSend) safe(fn, bytes);
+  }
+
   send(text) {
     tw.write(this.id, String(text), false);
+    this._sent(String(text));
   }
 
   sendLine(text = "") {
     tw.write(this.id, `${text}\r`, false);
+    this._sent(`${text}\r`);
   }
 
   sendBytes(bytes) {
-    tw.writeBytes(this.id, toBytes(bytes));
+    const b = toBytes(bytes);
+    tw.writeBytes(this.id, b);
+    this._sent(b);
   }
 
   sendKeys(spec) {
-    tw.write(this.id, parseKeys(String(spec)), true);
+    const text = parseKeys(String(spec));
+    tw.write(this.id, text, true);
+    this._sent(text);
+  }
+
+  /** A device simulator on this session: rules that answer received bytes (docs/SIMULATOR.md). */
+  simulator(opts = {}) {
+    return new Simulator(this, opts);
   }
 
   async sendBreak() {
@@ -811,6 +1185,7 @@ Object.assign(globalThis, {
   console: { log: print, info: print, warn: printError, error: printError },
   stripAnsi,
   hex,
+  fromHex,
   args: [],
   TimeoutError,
   ScriptStopped,

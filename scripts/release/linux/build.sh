@@ -215,6 +215,8 @@ if ! (cd "$out_dir" && ARCH=x86_64 LDAI_OUTPUT="$name" OUTPUT="$name" "$plugin" 
 fi
 echo "  $name $(du -h "$appimage" | cut -f1)"
 
+# Release file names: TermWorker-<version>-linux-x64.<ext> (the same rule as the Windows setup).
 rm -f /out/*.deb /out/*.AppImage
-cp "$deb" "$appimage" /out/
+cp "$deb" "/out/TermWorker-$version-linux-x64.deb"
+cp "$appimage" "/out/TermWorker-$version-linux-x64.AppImage"
 cd /out && sha256sum ./*.deb ./*.AppImage > SHA256SUMS

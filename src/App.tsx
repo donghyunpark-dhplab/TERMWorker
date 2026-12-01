@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import { AboutDialog } from "./components/AboutDialog";
 import { ConnectDialog } from "./components/ConnectDialog";
 import { SessionPrompts } from "./components/PromptDialogs";
 import { ScriptDialogs, ScriptPanel } from "./components/Script";
 import { Sidebar } from "./components/Sidebar";
+import { SimulatorPanel } from "./components/SimulatorPanel";
 import { StatusBar } from "./components/StatusBar";
 import { TabBar } from "./components/TabBar";
 import { TftpPanel } from "./components/TftpPanel";
@@ -12,6 +14,7 @@ import { TerminalPane } from "./components/TerminalPane";
 import { Welcome } from "./components/Welcome";
 import { api } from "./lib/api";
 import { scripts } from "./lib/script";
+import { simulators } from "./lib/simstore";
 import { defaultConnection, defaultOptions, newId, normalizeProfile, profileFromConnection } from "./lib/profiles";
 import type { Connection, ConnectionKind, Profile } from "./lib/types";
 import { TermSession } from "./terminal/TermSession";
@@ -69,12 +72,21 @@ export function App() {
     (id: string) => {
       const idx = tabs.findIndex((t) => t.tabId === id);
       if (idx < 0) return;
+      simulators.tabClosed(id);
       tabs[idx].dispose();
       const rest = tabs.filter((t) => t.tabId !== id);
       setTabs(rest);
       if (activeId === id) setActiveId(rest[Math.min(idx, rest.length - 1)]?.tabId ?? null);
     },
     [tabs, activeId],
+  );
+
+  /** Closing by hand: unsaved simulator rules of the tab are asked about first. */
+  const userCloseTab = useCallback(
+    (id: string) => {
+      void simulators.canCloseTab(id).then((ok) => ok && latest.current.closeTab(id));
+    },
+    [],
   );
 
   const cycleTab = useCallback(
@@ -127,8 +139,8 @@ export function App() {
 
   // ---- Keyboard shortcuts --------------------------------------------------
 
-  const handlers = useRef({ newSession, closeTab, cycleTab, active, dialog });
-  handlers.current = { newSession, closeTab, cycleTab, active, dialog };
+  const handlers = useRef({ newSession, closeTab: userCloseTab, cycleTab, active, dialog });
+  handlers.current = { newSession, closeTab: userCloseTab, cycleTab, active, dialog };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -157,6 +169,22 @@ export function App() {
     // Capture phase: runs before xterm.js sees the key.
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  // Closing the window: unsaved simulator rules are asked about first (as for a
+  // tab). Nothing unsaved: the handler returns at once and the window closes.
+  useEffect(() => {
+    let asking = false;
+    const unlisten = getCurrentWindow().onCloseRequested(async (event) => {
+      if (asking) return event.preventDefault();
+      asking = true;
+      try {
+        if (!(await simulators.canCloseWindow())) event.preventDefault();
+      } finally {
+        asking = false;
+      }
+    });
+    return () => void unlisten.then((f) => f());
   }, []);
 
   // Suppress the browser context menu outside editable fields.
@@ -193,7 +221,7 @@ export function App() {
           tabs={tabs}
           activeId={activeId}
           onSelect={setActiveId}
-          onClose={closeTab}
+          onClose={userCloseTab}
           onNew={() => newSession()}
           onToggleSidebar={() => setSidebarOpen((v) => !v)}
         />
@@ -209,6 +237,7 @@ export function App() {
           ))}
           {tabs.length === 0 && <Welcome profiles={profiles} onNew={newSession} onOpen={(p) => openTab(p)} onAbout={() => setAboutOpen(true)} />}
         </div>
+        <SimulatorPanel tab={active} />
         <TftpPanel active={active} />
         <ScriptPanel />
         <StatusBar session={active} />

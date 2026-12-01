@@ -46,7 +46,7 @@ groups | grep dialout
 
 ### AppImage에 들어 있는 라이브러리
 
-AppImage는 설치 없이 돌도록 Ubuntu 22.04의 WebKitGTK·GTK·GLib 등을 함께 담습니다. 무엇이 어느 패키지(버전)에서 왔는지, 라이선스 전문과 소스 얻는 방법은 AppImage 안의 `usr/share/doc/termworker/BUNDLED-LIBRARIES.txt`에 있습니다(`./TermWorker*.AppImage --appimage-extract`로 풀어서 봄). GPL 전용 라이브러리는 넣지 않습니다. 그래서 GTK의 TIFF 이미지 로더(libtiff, libjbig)는 빠져 있습니다.
+AppImage는 설치 없이 돌도록 Ubuntu 22.04의 WebKitGTK·GTK·GLib 등을 함께 담습니다. 무엇이 어느 패키지(버전)에서 왔는지, 라이선스 전문과 소스 얻는 방법은 AppImage 안의 `usr/share/doc/termworker/BUNDLED-LIBRARIES.txt`에 있습니다(`./TermWorker-*.AppImage --appimage-extract`로 풀어서 봄). GPL 전용 라이브러리는 넣지 않습니다. 그래서 GTK의 TIFF 이미지 로더(libtiff, libjbig)는 빠져 있습니다.
 
 ## 3. 소스 받기
 
@@ -79,7 +79,7 @@ scripts/release/linux/build.sh   # Docker 필요(docker 그룹). 결과: release
 - 작업 트리를 그대로 복사해서 빌드합니다. 커밋하지 않은 변경도 들어갑니다. 판매용 파일은 깨끗한 트리에서 만듭니다.
 - 두 번째 빌드부터는 Docker 볼륨 `termworker-*`의 캐시를 써서 빨라집니다.
 - AppImage에는 WebKitGTK까지 들어 있지만, 그래픽 드라이버 계열(libgbm, EGL/GLES)과 libwayland-client는 넣지 않습니다. 데스크톱이 설치된 Ubuntu에는 항상 있습니다. 서버용(데스크톱 없는) 설치에서는 실행되지 않습니다.
-- deb는 `libwebkit2gtk-4.1-0`, `libgtk-3-0`을 요구하고, `sudo apt install ./TermWorker_<버전>_amd64.deb`로 설치하면 함께 설치됩니다.
+- deb는 `libwebkit2gtk-4.1-0`, `libgtk-3-0`을 요구하고, `sudo apt install ./TermWorker-<버전>-linux-x64.deb`로 설치하면 함께 설치됩니다.
 
 ## 5. 확인할 것 (체크리스트)
 
