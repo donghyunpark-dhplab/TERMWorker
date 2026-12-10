@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "log": false,
+  "rules": [
+    {
+      "enabled": true,
+      "trigger": { "kind": "text", "value": "GO" },
+      "ifRunning": "ignore",
+      "actions": [
+        {
+          "type": "repeatUntil",
+          "until": "received",
+          "pattern": { "kind": "text", "value": "X" },
+          "max": 1000,
+          "actions": [{ "type": "sendText", "text": "." }, { "type": "sleep", "ms": 20 }]
+        },
+        { "type": "sendText", "text": "!" }
+      ]
+    },
+    {
+      "enabled": true,
+      "trigger": { "kind": "text", "value": "MAX" },
+      "ifRunning": "ignore",
+      "actions": [
+        {
+          "type": "repeatUntil",
+          "until": "received",
+          "pattern": { "kind": "text", "value": "never" },
+          "max": 3,
+          "actions": [{ "type": "sendText", "text": "m" }]
+        },
+        { "type": "sendText", "text": "|" }
+      ]
+    },
+    {
+      "enabled": true,
+      "trigger": { "kind": "text", "value": "W" },
+      "ifRunning": "ignore",
+      "actions": [
+        { "type": "sendText", "text": "w?" },
+        { "type": "waitFor", "pattern": { "kind": "text", "value": "ok" }, "timeoutMs": 300 },
+        { "type": "sendText", "text": "got {rx}" }
+      ]
+    },
+    {
+      "enabled": true,
+      "trigger": { "kind": "text", "value": "I" },
+      "ifRunning": "ignore",
+      "actions": [{ "type": "sendText", "text": "i<" }, { "type": "sleep", "ms": 200 }, { "type": "sendText", "text": ">" }]
+    },
+    {
+      "enabled": true,
+      "trigger": { "kind": "text", "value": "Q" },
+      "ifRunning": "queue",
+      "actions": [{ "type": "sendText", "text": "q<" }, { "type": "sleep", "ms": 200 }, { "type": "sendText", "text": ">" }]
+    },
+    {
+      "enabled": true,
+      "trigger": { "kind": "text", "value": "N" },
+      "ifRunning": "ignore",
+      "actions": [
+        {
+          "type": "repeat",
+          "count": 2,
+          "actions": [
+            { "type": "waitFor", "pattern": { "kind": "hex", "value": "?? 0D" }, "timeoutMs": 2000 },
+            { "type": "sendHex", "hex": "{rx[0]}" }
+          ]
+        }
+      ]
+    }
+  ]
+}

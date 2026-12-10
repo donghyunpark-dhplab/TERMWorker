@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "log": true,
+  "rules": [
+    { "enabled": true, "trigger": { "kind": "start", "value": "" }, "ifRunning": "ignore",
+      "actions": [{ "type": "sendText", "text": "boot é \\x1b[0m\\r\\n{{x}" }, { "type": "sleep", "ms": 1500 }, { "type": "log", "text": "up \\x80 {{" }] },
+    { "enabled": false, "trigger": { "kind": "text", "value": "dis\nabled" }, "ifRunning": "queue", "actions": [{ "type": "sendText", "text": "x" }] },
+    { "enabled": true, "trigger": { "kind": "hex", "value": "aa 0x55 ?? 01" }, "ifRunning": "queue",
+      "actions": [
+        { "type": "sendHex", "hex": "01 {rx[2]} {rx[-1]} {rx[1:3]} {rx[:2]} {rx[-2:]} {rx}" },
+        { "type": "log", "text": "got {rx[0]} {rx[1:]} {rx}" },
+        { "type": "waitFor", "pattern": { "kind": "text", "value": "OK\\r" }, "timeout": 5, "timeoutMs": 2500 },
+        { "type": "sendHex", "hex": "{rx[2]}" },
+        { "type": "repeat", "count": 3, "actions": [
+          { "type": "sendText", "text": "n={i}\\r" },
+          { "type": "repeat", "count": 2, "actions": [{ "type": "sendHex", "hex": "{i+1} {j-1} 0x0D,0A" }, { "type": "log", "text": "{i}{j+10}" }] }
+        ] },
+        { "type": "repeatUntil", "until": "received", "pattern": { "kind": "char", "value": "ETX" }, "max": 50, "actions": [{ "type": "sleep", "ms": 10 }] },
+        { "type": "repeatUntil", "until": "received", "pattern": { "kind": "byte", "value": "0x1b" }, "max": 1, "actions": [] },
+        { "type": "repeatUntil", "until": "stopped", "pattern": { "kind": "text", "value": "" }, "max": null, "actions": [{ "type": "stop" }] },
+        { "type": "waitFor", "pattern": { "kind": "hex", "value": "FF ??" }, "timeoutMs": 0 }
+      ] },
+    { "enabled": true, "trigger": { "kind": "char", "value": "ñ" }, "ifRunning": "ignore", "actions": [] },
+    { "enabled": true, "trigger": { "kind": "char", "value": "\u001b" }, "ifRunning": "ignore", "actions": [{ "type": "sendText", "text": "tab\\there   \u007f \u0085" }] },
+    { "enabled": true, "trigger": { "kind": "byte", "value": "7" }, "ifRunning": "ignore", "actions": [{ "type": "log", "text": "\\xff\\xc3" }] },
+    { "enabled": true, "trigger": { "kind": "text", "value": "a\\x01b\\x90" }, "ifRunning": "queue", "actions": [{ "type": "sendHex", "hex": "ff" }] }
+  ]
+}

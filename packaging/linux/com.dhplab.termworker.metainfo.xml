@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata, named <id>.metainfo.xml. The AppImage has it as <id>.appdata.xml (scripts/release/linux/build.sh). -->
+<component type="desktop-application">
+  <id>com.dhplab.termworker</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT OR Apache-2.0</project_license>
+  <name>TermWorker</name>
+  <summary>Serial, SSH, Telnet and raw TCP terminal</summary>
+  <description>
+    <p>
+      TermWorker is a terminal for people who bring up boards, modems and routers. It opens Serial, SSH,
+      Telnet and raw TCP consoles in tabs and reconnects USB-serial adapters by itself.
+    </p>
+    <ul>
+      <li>Saved sessions and one-line quick connect</li>
+      <li>X/Y/ZMODEM file transfer, including to U-Boot</li>
+      <li>RFC 1662 HDLC frames in a side panel</li>
+      <li>JavaScript automation scripts and a device simulator</li>
+      <li>A built-in TFTP server</li>
+    </ul>
+    <p>
+      Passwords and passphrases are never written to disk. TermWorker sends nothing over the network by
+      itself: no update checks, no telemetry.
+    </p>
+  </description>
+  <launchable type="desktop-id">TermWorker.desktop</launchable>
+  <url type="homepage">https://dhplab.com/termworker/</url>
+  <developer id="com.dhplab">
+    <name>DHPLab Consulting</name>
+  </developer>
+  <categories>
+    <category>Development</category>
+  </categories>
+  <keywords>
+    <keyword>Serial</keyword>
+    <keyword>SSH</keyword>
+    <keyword>Telnet</keyword>
+    <keyword>Terminal</keyword>
+    <keyword>TFTP</keyword>
+  </keywords>
+  <provides>
+    <binary>termworker</binary>
+  </provides>
+  <requires>
+    <display_length compare="ge">720</display_length>
+  </requires>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.4.0" date="2026-12-09"/>
+    <release version="0.3.2" date="2026-12-02"/>
+  </releases>
+</component>

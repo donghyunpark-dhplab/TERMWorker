@@ -123,7 +123,7 @@ interface Session {
   /** 250 ms break (serial). */
   sendBreak(): Promise<void>;
 
-  /** Waits for text received since the last match (or the start of the script). */
+  /** Waits for text received since the last match (or the start of the script); text already on the screen when the script started is not seen. */
   waitFor(pattern: Pattern, opts?: WaitOptions): Promise<Match>;
   /** Whichever pattern appears first. */
   waitForAny(patterns: Pattern[], opts?: WaitOptions): Promise<Match>;

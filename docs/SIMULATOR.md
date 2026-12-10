@@ -150,16 +150,16 @@ await sim.run();          // Stop 이나 sim.stop() 까지
 
 | 부분 | 파일 |
 |---|---|
-| 실행 명령 `script_run_source`, 공용 시작 경로 `start()`, UI 알림 `__tw.notify` | [src-tauri/src/script/mod.rs](../src-tauri/src/script/mod.rs) |
-| 엔진 쪽 API `tab.simulator()`, `fromHex()` | [src-tauri/src/script/prelude.js](../src-tauri/src/script/prelude.js) |
-| `.twsim` 읽기·쓰기 명령(`.twsim`만, 쓰기는 `.js`도) | [src-tauri/src/commands.rs](../src-tauri/src/commands.rs) `sim_file_read`, `sim_file_write` |
+| 실행 명령 `Core::script_run_source`, 공용 시작 경로 `start()`, UI 알림 `__tw.notify` | [crates/tw-core/src/script/mod.rs](../crates/tw-core/src/script/mod.rs) |
+| 엔진 쪽 API `tab.simulator()`, `fromHex()` | [crates/tw-core/src/script/prelude.js](../crates/tw-core/src/script/prelude.js) |
+| `.twsim` 읽기·쓰기 명령(`.twsim`만, 쓰기는 `.js`도) | [crates/tw-core/src/core.rs](../crates/tw-core/src/core.rs) `sim_file_read`, `sim_file_write` |
 | 파일 형식, 검증, JS 생성 (가져오는 것 없음) | [src/lib/simulator.ts](../src/lib/simulator.ts) |
 | 탭마다의 상태, 파일, 실행 | [src/lib/simstore.ts](../src/lib/simstore.ts) |
 | 패널과 상태 표시줄 버튼 | [src/components/SimulatorPanel.tsx](../src/components/SimulatorPanel.tsx) |
-| 시험 | [src-tauri/src/script/sim_tests.rs](../src-tauri/src/script/sim_tests.rs), 픽스처 [sim_fixtures/](../src-tauri/src/script/sim_fixtures/), 생성기 시험 [scripts/dev/simgen-test.mts](../scripts/dev/simgen-test.mts) |
+| 시험 | [crates/tw-core/src/script/sim_tests.rs](../crates/tw-core/src/script/sim_tests.rs), 픽스처 [sim_fixtures/](../crates/tw-core/src/script/sim_fixtures/) |
 
 - 맞은 횟수는 `script:notify` 이벤트(답을 기다리지 않음)로 150 ms마다 UI에 갑니다. `script:request`는 답을 기다리므로 쓰지 않았습니다.
-- 생성기 시험: `node scripts/dev/simgen-test.mts` (Node 22.18 이상은 TypeScript를 바로 실행합니다. 새 npm 의존성 없음). `sim_fixtures/*.twsim`에서 만든 `*.js`가 커밋된 것과 같은지 보고, `--write`면 다시 씁니다. `cargo test`는 그 `*.js`를 가짜 호스트에 대고 실행합니다.
+- 생성기 시험: 0.3.2의 `simgen-test.mts`는 TypeScript 소스와 함께 없앴고, 같은 검사를 [crates/tw-model/tests/sim.rs](../crates/tw-model/tests/sim.rs)가 합니다. `sim_fixtures/*.twsim`에서 만든 `*.js`가 커밋된 것과 같은지 보고, `cargo test`는 그 `*.js`를 가짜 호스트에 대고 실행합니다.
 
 ### 파일 형식 (`.twsim`, version 1)
 

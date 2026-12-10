@@ -3,7 +3,7 @@
 내장 JavaScript 엔진(QuickJS)으로 터미널 작업을 자동화합니다. 1단계가 구현되었습니다(2026-11-22).
 
 - 예제와 자동 완성용 타입 정의: [examples/scripts/](../examples/scripts/)
-- 구현: 백엔드 [src-tauri/src/script/](../src-tauri/src/script/)(엔진·`prelude.js`·시험), UI [src/lib/script.ts](../src/lib/script.ts), [src/components/Script.tsx](../src/components/Script.tsx)
+- 구현: 백엔드 [crates/tw-core/src/script/](../crates/tw-core/src/script/)(엔진·`prelude.js`·시험), UI [src/lib/script.ts](../src/lib/script.ts), [src/components/Script.tsx](../src/components/Script.tsx)
 
 ## 1. 실행
 
@@ -52,7 +52,7 @@ await sessions.open({ type: "ssh", host: "10.0.0.1", user: "root", password: awa
 **기다리기** — 모든 대기는 `{ timeout }`(밀리초, 기본 30000, `0`은 무한)을 받고, 시간이 지나면 `TimeoutError`를 던집니다.
 | 함수 | 설명 |
 |---|---|
-| `waitFor(패턴)` | 문자열 또는 정규식. `{ match, groups, named, before }`를 돌려줌 |
+| `waitFor(패턴)` | 문자열 또는 정규식. `{ match, groups, named, before }`를 돌려줌. 스크립트가 시작된 뒤(또는 앞의 대기가 맞은 뒤) 받은 출력만 봄. 시작 전에 이미 화면에 있던 프롬프트는 기다려도 오지 않으므로, 프롬프트에 있을 때는 `command()`로 시작 |
 | `waitForAny([패턴…])` | 먼저 나온 것. `index`로 분기 |
 | `readUntil(패턴)` | 패턴까지의 출력 전체 |
 | `command(줄, { prompt })` | 남은 출력을 비우고 → `sendLine` → 프롬프트까지 읽어, 에코된 명령 줄을 뺀 출력을 돌려줌. 기본 프롬프트는 `s.prompt`(처음 `/[#$>] ?$/`) |
@@ -87,6 +87,8 @@ await sessions.open({ type: "ssh", host: "10.0.0.1", user: "root", password: awa
 | `….receive({ dir })` | ZMODEM/YMODEM은 폴더(기본: 다운로드), XMODEM은 `{ file }` 필수 |
 | `hdlc.enable({ fcs: 16 })`, `hdlc.disable()` | 32, 0(없음), `addressControl`, `escapeControlChars`, `maxFrame`. 켜면 HDLC 패널도 열림 |
 | `hdlc.send(bytes)`, `await hdlc.waitFrame({ filter })`, `hdlc.onFrame(fn)` | 프레임 `{ payload, fcsOk, time }`. 기다리기 전에 온 프레임은 1000개까지 보관 |
+| `await exec(cmd)` | SSH 탭만. 보드에서 명령 하나를 **따로 연 채널**에서 실행(같은 연결, 로그인 한 번). 터미널 화면에는 아무것도 나오지 않음. `{ code, out, err }`를 돌려줌: `out`·`err`는 문자열(UTF-8), `code`는 종료 코드이고 보드가 종료 코드를 보내지 않으면 `null`. 명령이 실패해도(0이 아닌 코드) 예외가 아니라 결과로 돌려주며, 채널을 열 수 없거나 SSH 세션이 아니면 예외 |
+| `await upload(local, remoteDir = "/tmp")` | SSH 탭만. PC 파일(스크립트 폴더 기준)을 scp로 보드 폴더에 복사하고 보드 경로(`/tmp/fw.bin`)를 돌려줌. 보드에 scp가 없거나 폴더에 쓸 수 없으면 예외(영어 메시지) |
 | `activate()`, `close()` | 탭을 앞으로, 닫기 |
 | `name`, `state`, `connected` | |
 
@@ -101,7 +103,7 @@ await sessions.open({ type: "ssh", host: "10.0.0.1", user: "root", password: awa
 | `await ui.password(msg)` | 화면·로그·디스크에 남지 않음. 취소하면 `null` |
 | `await ui.confirm(msg)` | `true` / `false` |
 | `await ui.choose(msg, [옵션…])` | 고른 문자열 또는 `null` |
-| `await ui.openFile({ folder })`, `ui.saveFile({ name })` | 파일 선택 창 |
+| `await ui.openFile({ folder: true })`, `ui.saveFile({ name })` | 파일 선택 창 |
 | `ui.status(text)` | 상태 표시줄 문구 (`null`이면 지움) |
 | `ui.result("PASS" \| "FAIL", detail)` | 출력 패널에 굵은 PASS/FAIL 줄 |
 | `fs.readText`, `readBytes`, `writeText`, `appendText`, `writeBytes`, `exists`, `resolve` | 쓸 때 폴더가 없으면 만듦. 접근 범위 제한 없음(사용자 자신의 스크립트) |

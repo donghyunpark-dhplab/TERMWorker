@@ -1,0 +1,26 @@
+#!/bin/sh
+# Debian package post-install script (packaging/linux/deb-scripts/postinst, packed by cargo-deb).
+#
+# Lets TermWorker's built-in TFTP server listen on port 69, which Linux keeps for privileged
+# programs, without running TermWorker as root and without giving TermWorker itself a capability:
+# a program with file capabilities is not dumpable, and the desktop portal then cannot serve its
+# file dialogs. Only the small helper /usr/lib/TermWorker/termworker-bind69 gets
+# cap_net_bind_service; it opens UDP port 69 and hands the socket to TermWorker (crates/tw-bind69).
+# dpkg replaces the files on every upgrade, which drops capabilities, so this runs again each time.
+# A failure here (setcap missing, a file system without extended attributes) must not fail the
+# installation: TermWorker then explains how to use another port.
+set -e
+
+if [ "$1" = "configure" ]; then
+    # 0.3.x and early 0.4.0 builds gave the main program the capability. dpkg's new file has none,
+    # but make sure: the main program must stay without one.
+    if command -v setcap >/dev/null 2>&1; then
+        setcap -r /usr/bin/termworker 2>/dev/null || true
+        setcap cap_net_bind_service=+ep /usr/lib/TermWorker/termworker-bind69 ||
+            echo "termworker: could not allow port 69 for the TFTP server (setcap failed); use a port above 1023" >&2
+    else
+        echo "termworker: setcap not found; the TFTP server will need a port above 1023" >&2
+    fi
+fi
+
+exit 0

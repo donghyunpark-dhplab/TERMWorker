@@ -1,0 +1,18 @@
+[package]
+name = "tw-bind69"
+version = "0.4.0"
+description = "TermWorker's Linux helper that opens UDP port 69 for the TFTP server and hands the socket back (the only program that gets cap_net_bind_service)"
+license = "MIT OR Apache-2.0"
+edition = "2021"
+rust-version = "1.90"
+authors = ["DHPLab Consulting <donghyun.park@dhplab.com>"]
+homepage = "https://dhplab.com"
+publish = false
+
+[[bin]]
+name = "termworker-bind69"
+path = "src/main.rs"
+
+# sendmsg/recvmsg with SCM_RIGHTS. Already in the tree (tw-core uses it on unix). MIT OR Apache-2.0.
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"

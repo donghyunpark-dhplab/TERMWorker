@@ -1,0 +1,90 @@
+[package]
+name = "tw-app"
+version = "0.4.0"
+description = "TermWorker - a clean, fast terminal for Serial, SSH, Telnet and raw TCP"
+license = "MIT OR Apache-2.0"
+edition = "2021"
+# eframe/egui 0.37 need Rust 1.95.
+rust-version = "1.95"
+authors = ["DHPLab Consulting <donghyun.park@dhplab.com>"]
+homepage = "https://dhplab.com"
+publish = false
+
+[[bin]]
+name = "termworker"
+path = "src/main.rs"
+
+[dependencies]
+tw-core = { path = "../tw-core" }
+tw-model = { path = "../tw-model" }
+eframe = { version = "0.37.0", default-features = false, features = ["glow", "clipboard"] }
+# Worker-series UI parts (theme, fonts, icons, panels, dialogs). Same public rev as the other products.
+worker-ui = { git = "https://github.com/donghyunpark-dhplab/WorkerUI", rev = "a840be7271a4b70825fcc028a5015ffe76af8e0f" }
+# Terminal grid and VT parser (src/term/). Apache-2.0.
+alacritty_terminal = "0.26.0"
+unicode-width = "0.2"
+parking_lot = "0.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
+dirs = "7"
+# Local time of a TFTP transfer and of an HDLC frame (same crate and version as tw-core). MIT OR Apache-2.0.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+log = "0.4"
+# Clipboard reads for Ctrl+Shift+V and the context menu (egui hands out only the text of a paste event).
+# Same crate and features egui-winit uses. MIT OR Apache-2.0.
+arboard = { version = "3", default-features = false }
+
+[target.'cfg(windows)'.build-dependencies]
+# exe icon + version info (build.rs). Host-gated, as in BLEWorker: not even compiled on a Linux host.
+# MIT.
+winresource = "0.1.34"
+
+[dev-dependencies]
+# examples/term_demo.rs only (screenshots). MIT OR Apache-2.0.
+png = "0.18"
+# tools_tests.rs: the helper path the .deb must ship to (same workspace).
+tw-bind69 = { path = "../tw-bind69" }
+worker-ui = { git = "https://github.com/donghyunpark-dhplab/WorkerUI", rev = "a840be7271a4b70825fcc028a5015ffe76af8e0f", features = ["test-support"] }
+
+# Native file dialogs on Windows only (default features off: no gtk backend). Linux: see src/files.rs.
+[target.'cfg(windows)'.dependencies]
+rfd = { version = "0.17", default-features = false }
+# SetCurrentProcessExplicitAppUserModelID (src/main.rs): the same crate and version as tw-core. MIT OR Apache-2.0.
+windows-sys = { version = "0.61", features = ["Win32_UI_Shell"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# File dialogs on Linux: the XDG desktop portal over zbus (no libdbus, no GTK), as in BLEWorker's egui app.
+# zbus: MIT. futures-core: MIT OR Apache-2.0.
+zbus = { version = "6.5.0", default-features = false, features = ["tokio"] }
+futures-core = { version = "0.3.31", default-features = false }
+eframe = { version = "0.37.0", default-features = false, features = ["glow", "clipboard", "x11", "wayland"] }
+
+# `cargo deb -p tw-app --no-build` (scripts/release/linux/build.sh). Same package as 0.3.2: name term-worker,
+# /usr/bin/termworker, TermWorker.desktop, docs in /usr/lib/TermWorker.
+[package.metadata.deb]
+name = "term-worker"
+maintainer = "DHPLab Consulting <donghyun.park@dhplab.com>"
+copyright = "2026, DHPLab Consulting"
+section = "devel"
+priority = "optional"
+# winit and glutin load the window-system and OpenGL libraries with dlopen, so `$auto` does not see them.
+# libcap2-bin: setcap in the post-install script (on the port 69 helper only). No webkit/gtk any more.
+depends = "$auto, libcap2-bin, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libx11-xcb1, libxcb1, libxcursor1, libxi6, libwayland-client0, libwayland-egl1, libegl1, libgl1, fonts-dejavu-core"
+# Korean UI text.
+recommends = "fonts-noto-cjk"
+extended-description = """TermWorker is a terminal for people who bring up boards, modems and routers. It opens Serial, SSH, Telnet and raw TCP consoles in tabs, reconnects USB-serial adapters by itself, transfers files with X/Y/ZMODEM (including to U-Boot), shows RFC 1662 HDLC frames in a side panel, runs JavaScript automation scripts, and has a built-in TFTP server."""
+maintainer-scripts = "../../packaging/linux/deb-scripts"
+assets = [
+    ["target/release/termworker", "usr/bin/", "755"],
+    # The port 69 helper (crates/tw-bind69): the only file that gets a capability (postinst).
+    ["target/release/termworker-bind69", "usr/lib/TermWorker/", "755"],
+    ["../../packaging/linux/TermWorker.desktop", "usr/share/applications/", "644"],
+    ["../../packaging/linux/com.dhplab.termworker.metainfo.xml", "usr/share/metainfo/", "644"],
+    ["assets/app-icon/termworker-icon-32.png", "usr/share/icons/hicolor/32x32/apps/termworker.png", "644"],
+    ["assets/app-icon/termworker-icon-128.png", "usr/share/icons/hicolor/128x128/apps/termworker.png", "644"],
+    ["assets/app-icon/termworker-icon-512.png", "usr/share/icons/hicolor/512x512/apps/termworker.png", "644"],
+    ["../../LICENSE-MIT", "usr/lib/TermWorker/", "644"],
+    ["../../LICENSE-APACHE", "usr/lib/TermWorker/", "644"],
+    ["../../THIRD-PARTY-NOTICES.txt", "usr/lib/TermWorker/", "644"],
+]

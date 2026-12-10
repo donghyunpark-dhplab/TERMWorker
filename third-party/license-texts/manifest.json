@@ -1,0 +1,328 @@
+{
+  "$comment": "Supplementary licence texts for components whose published package ships no text for the licence TermWorker uses. Read third-party/README.md before adding or changing an entry. sha256 is over the file content with line endings normalised to LF.",
+  "texts": [
+    {
+      "kind": "rust",
+      "component": "accesskit",
+      "version": "0.25.2",
+      "spdx": "MIT",
+      "file": "accesskit-0.25.2.MIT.txt",
+      "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/AccessKit/accesskit",
+        "commit": "f3026222559c7f5f46d8f25cb7404de68eb149f0",
+        "path": "LICENSE-MIT",
+        "url": "https://raw.githubusercontent.com/AccessKit/accesskit/f3026222559c7f5f46d8f25cb7404de68eb149f0/LICENSE-MIT"
+      },
+      "retrieved": "2026-12-09",
+      "note": "Declared MIT OR Apache-2.0. Commit from .cargo_vcs_info.json (path_in_vcs \"accesskit\"); the published crate contains no licence file; LICENSE-MIT is the text in the repository at that commit (repository root)."
+    },
+    {
+      "kind": "rust",
+      "component": "clipboard-win",
+      "version": "5.4.3",
+      "spdx": "BSL-1.0",
+      "file": "clipboard-win-5.4.3.BSL-1.0.txt",
+      "sha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/DoumanAsh/clipboard-win",
+        "commit": "ed27008ae5d1f10cfbb266de039f0fb35fd05a56",
+        "path": "LICENSE",
+        "url": "https://raw.githubusercontent.com/DoumanAsh/clipboard-win/ed27008ae5d1f10cfbb266de039f0fb35fd05a56/LICENSE"
+      },
+      "retrieved": "2026-12-01",
+      "note": "Commit from .cargo_vcs_info.json (path_in_vcs is the repository root); repository-root LICENSE (Boost Software License 1.0). The published crate has no licence file."
+    },
+    {
+      "kind": "rust",
+      "component": "delegate",
+      "version": "0.13.5",
+      "spdx": "MIT",
+      "file": "delegate-0.13.5.MIT.txt",
+      "sha256": "be7ee8aa49dc586023669a0c600a0536fce6a9f61264a53a67cdd842564ed899",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/kobzol/rust-delegate",
+        "commit": "b129d4cbf4cc499eff7743365dcb0fe5d8d2e820",
+        "path": "LICENSE-MIT",
+        "url": "https://raw.githubusercontent.com/kobzol/rust-delegate/b129d4cbf4cc499eff7743365dcb0fe5d8d2e820/LICENSE-MIT"
+      },
+      "retrieved": "2026-12-09",
+      "note": "Declared MIT OR Apache-2.0. Commit from .cargo_vcs_info.json (path_in_vcs \"\"); the published crate contains no licence file; LICENSE-MIT is the text in the repository at that commit."
+    },
+    {
+      "kind": "rust",
+      "component": "ecolor",
+      "version": "0.37.0",
+      "spdx": "MIT",
+      "file": "ecolor-0.37.0.MIT.txt",
+      "sha256": "95ca92f5f8ea5231f1580b3a2a799e8260af3114b900e1def5355a7f44bcf60c",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/emilk/egui",
+        "commit": "841a328ba2dd8f6996beb7189ebb7fc00e668a2a",
+        "path": "LICENSE-MIT",
+        "url": "https://raw.githubusercontent.com/emilk/egui/841a328ba2dd8f6996beb7189ebb7fc00e668a2a/LICENSE-MIT"
+      },
+      "retrieved": "2026-12-01",
+      "note": "Declared MIT OR Apache-2.0. The commit in .cargo_vcs_info.json of the published crate (7c0b40402271e8d40cda69f87cf3c2617c2e4382, path_in_vcs crates/ecolor) is not in the upstream repository (GitHub: \"No commit found\"), so the text is taken at the repository's release tag 0.37.0 (annotated tag object 418687fa18fdac8a9b1b6c8f4a2eb1afd2df4c47, commit 841a328ba2dd8f6996beb7189ebb7fc00e668a2a \"Release 0.37.0\"). crates/ecolor has no licence file; the repository root has LICENSE-APACHE and LICENSE-MIT. The file is byte-identical to LICENSE-MIT at 3c6eb8261c3293ad9c7ea1ed58487e038860ebef (eframe 0.37.0's .cargo_vcs_info.json commit)."
+    },
+    {
+      "kind": "rust",
+      "component": "eframe",
+      "version": "0.37.0",
+      "spdx": "MIT",
+      "file": "eframe-0.37.0.MIT.txt",
+      "sha256": "95ca92f5f8ea5231f1580b3a2a799e8260af3114b900e1def5355a7f44bcf60c",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/emilk/egui",
+        "commit": "3c6eb8261c3293ad9c7ea1ed58487e038860ebef",
+        "path": "LICENSE-MIT",
+        "url": "https://raw.githubusercontent.com/emilk/egui/3c6eb8261c3293ad9c7ea1ed58487e038860ebef/LICENSE-MIT"
+      },
+      "retrieved": "2026-12-01",
+      "note": "Declared MIT OR Apache-2.0. Commit from .cargo_vcs_info.json (path_in_vcs crates/eframe); crates/eframe has no licence file at that commit, the repository root has LICENSE-APACHE and LICENSE-MIT."
+    },
+    {
+      "kind": "rust",
+      "component": "egui",
+      "version": "0.37.0",
+      "spdx": "MIT",
+      "file": "egui-0.37.0.MIT.txt",
+      "sha256": "95ca92f5f8ea5231f1580b3a2a799e8260af3114b900e1def5355a7f44bcf60c",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/emilk/egui",
+        "commit": "841a328ba2dd8f6996beb7189ebb7fc00e668a2a",
+        "path": "LICENSE-MIT",
+        "url": "https://raw.githubusercontent.com/emilk/egui/841a328ba2dd8f6996beb7189ebb7fc00e668a2a/LICENSE-MIT"
+      },
+      "retrieved": "2026-12-01",
+      "note": "Declared MIT OR Apache-2.0. The commit in .cargo_vcs_info.json of the published crate (7c0b40402271e8d40cda69f87cf3c2617c2e4382, path_in_vcs crates/egui) is not in the upstream repository (GitHub: \"No commit found\"), so the text is taken at the repository's release tag 0.37.0 (annotated tag object 418687fa18fdac8a9b1b6c8f4a2eb1afd2df4c47, commit 841a328ba2dd8f6996beb7189ebb7fc00e668a2a \"Release 0.37.0\"). crates/egui has no licence file; the repository root has LICENSE-APACHE and LICENSE-MIT. The file is byte-identical to LICENSE-MIT at 3c6eb8261c3293ad9c7ea1ed58487e038860ebef (eframe 0.37.0's .cargo_vcs_info.json commit)."
+    },
+    {
+      "kind": "rust",
+      "component": "egui_glow",
+      "version": "0.37.0",
+      "spdx": "MIT",
+      "file": "egui_glow-0.37.0.MIT.txt",
+      "sha256": "95ca92f5f8ea5231f1580b3a2a799e8260af3114b900e1def5355a7f44bcf60c",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/emilk/egui",
+        "commit": "841a328ba2dd8f6996beb7189ebb7fc00e668a2a",
+        "path": "LICENSE-MIT",
+        "url": "https://raw.githubusercontent.com/emilk/egui/841a328ba2dd8f6996beb7189ebb7fc00e668a2a/LICENSE-MIT"
+      },
+      "retrieved": "2026-12-01",
+      "note": "Declared MIT OR Apache-2.0. The commit in .cargo_vcs_info.json of the published crate (7c0b40402271e8d40cda69f87cf3c2617c2e4382, path_in_vcs crates/egui_glow) is not in the upstream repository (GitHub: \"No commit found\"), so the text is taken at the repository's release tag 0.37.0 (annotated tag object 418687fa18fdac8a9b1b6c8f4a2eb1afd2df4c47, commit 841a328ba2dd8f6996beb7189ebb7fc00e668a2a \"Release 0.37.0\"). crates/egui_glow has no licence file; the repository root has LICENSE-APACHE and LICENSE-MIT. The file is byte-identical to LICENSE-MIT at 3c6eb8261c3293ad9c7ea1ed58487e038860ebef (eframe 0.37.0's .cargo_vcs_info.json commit)."
+    },
+    {
+      "kind": "rust",
+      "component": "egui-winit",
+      "version": "0.37.0",
+      "spdx": "MIT",
+      "file": "egui-winit-0.37.0.MIT.txt",
+      "sha256": "95ca92f5f8ea5231f1580b3a2a799e8260af3114b900e1def5355a7f44bcf60c",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/emilk/egui",
+        "commit": "841a328ba2dd8f6996beb7189ebb7fc00e668a2a",
+        "path": "LICENSE-MIT",
+        "url": "https://raw.githubusercontent.com/emilk/egui/841a328ba2dd8f6996beb7189ebb7fc00e668a2a/LICENSE-MIT"
+      },
+      "retrieved": "2026-12-01",
+      "note": "Declared MIT OR Apache-2.0. The commit in .cargo_vcs_info.json of the published crate (7c0b40402271e8d40cda69f87cf3c2617c2e4382, path_in_vcs crates/egui-winit) is not in the upstream repository (GitHub: \"No commit found\"), so the text is taken at the repository's release tag 0.37.0 (annotated tag object 418687fa18fdac8a9b1b6c8f4a2eb1afd2df4c47, commit 841a328ba2dd8f6996beb7189ebb7fc00e668a2a \"Release 0.37.0\"). crates/egui-winit has no licence file; the repository root has LICENSE-APACHE and LICENSE-MIT. The file is byte-identical to LICENSE-MIT at 3c6eb8261c3293ad9c7ea1ed58487e038860ebef (eframe 0.37.0's .cargo_vcs_info.json commit)."
+    },
+    {
+      "kind": "rust",
+      "component": "emath",
+      "version": "0.37.0",
+      "spdx": "MIT",
+      "file": "emath-0.37.0.MIT.txt",
+      "sha256": "95ca92f5f8ea5231f1580b3a2a799e8260af3114b900e1def5355a7f44bcf60c",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/emilk/egui",
+        "commit": "841a328ba2dd8f6996beb7189ebb7fc00e668a2a",
+        "path": "LICENSE-MIT",
+        "url": "https://raw.githubusercontent.com/emilk/egui/841a328ba2dd8f6996beb7189ebb7fc00e668a2a/LICENSE-MIT"
+      },
+      "retrieved": "2026-12-01",
+      "note": "Declared MIT OR Apache-2.0. The commit in .cargo_vcs_info.json of the published crate (7c0b40402271e8d40cda69f87cf3c2617c2e4382, path_in_vcs crates/emath) is not in the upstream repository (GitHub: \"No commit found\"), so the text is taken at the repository's release tag 0.37.0 (annotated tag object 418687fa18fdac8a9b1b6c8f4a2eb1afd2df4c47, commit 841a328ba2dd8f6996beb7189ebb7fc00e668a2a \"Release 0.37.0\"). crates/emath has no licence file; the repository root has LICENSE-APACHE and LICENSE-MIT. The file is byte-identical to LICENSE-MIT at 3c6eb8261c3293ad9c7ea1ed58487e038860ebef (eframe 0.37.0's .cargo_vcs_info.json commit)."
+    },
+    {
+      "kind": "rust",
+      "component": "epaint",
+      "version": "0.37.0",
+      "spdx": "MIT",
+      "file": "epaint-0.37.0.MIT.txt",
+      "sha256": "95ca92f5f8ea5231f1580b3a2a799e8260af3114b900e1def5355a7f44bcf60c",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/emilk/egui",
+        "commit": "841a328ba2dd8f6996beb7189ebb7fc00e668a2a",
+        "path": "LICENSE-MIT",
+        "url": "https://raw.githubusercontent.com/emilk/egui/841a328ba2dd8f6996beb7189ebb7fc00e668a2a/LICENSE-MIT"
+      },
+      "retrieved": "2026-12-01",
+      "note": "Declared MIT OR Apache-2.0. The commit in .cargo_vcs_info.json of the published crate (7c0b40402271e8d40cda69f87cf3c2617c2e4382, path_in_vcs crates/epaint) is not in the upstream repository (GitHub: \"No commit found\"), so the text is taken at the repository's release tag 0.37.0 (annotated tag object 418687fa18fdac8a9b1b6c8f4a2eb1afd2df4c47, commit 841a328ba2dd8f6996beb7189ebb7fc00e668a2a \"Release 0.37.0\"). crates/epaint has no licence file; the repository root has LICENSE-APACHE and LICENSE-MIT. The file is byte-identical to LICENSE-MIT at 3c6eb8261c3293ad9c7ea1ed58487e038860ebef (eframe 0.37.0's .cargo_vcs_info.json commit)."
+    },
+    {
+      "kind": "rust",
+      "component": "gl_generator",
+      "version": "0.14.0",
+      "spdx": "Apache-2.0",
+      "file": "gl_generator-0.14.0.Apache-2.0.txt",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/brendanzab/gl-rs",
+        "commit": "ea503e8d5fb6d73c6030e6191ce738cd3bf3433e",
+        "path": "LICENSE",
+        "url": "https://raw.githubusercontent.com/brendanzab/gl-rs/ea503e8d5fb6d73c6030e6191ce738cd3bf3433e/LICENSE"
+      },
+      "retrieved": "2026-12-01",
+      "note": "Commit from .cargo_vcs_info.json (no path_in_vcs recorded; the crate is gl_generator/ in the repository, which has no licence file at that commit); repository-root LICENSE (Apache-2.0)."
+    },
+    {
+      "kind": "rust",
+      "component": "khronos_api",
+      "version": "3.1.0",
+      "spdx": "Apache-2.0",
+      "file": "khronos_api-3.1.0.Apache-2.0.txt",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/brendanzab/gl-rs",
+        "commit": "f150967b1c44ae888e6676f93f639ebc82771bdc",
+        "path": "LICENSE",
+        "url": "https://raw.githubusercontent.com/brendanzab/gl-rs/f150967b1c44ae888e6676f93f639ebc82771bdc/LICENSE"
+      },
+      "retrieved": "2026-12-01",
+      "note": "Commit from .cargo_vcs_info.json (no path_in_vcs recorded; the crate is khronos_api/ in the repository, which has no licence file at that commit); repository-root LICENSE (Apache-2.0). The registry XML files the crate carries (e.g. api/xml/gl.xml) state their own copyright (The Khronos Group Inc.) and Apache-2.0 in their header comment."
+    },
+    {
+      "kind": "rust",
+      "component": "pageant",
+      "version": "0.2.5",
+      "spdx": "Apache-2.0",
+      "file": "pageant-0.2.5.Apache-2.0.txt",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/warp-tech/russh",
+        "commit": "183a22e8f8f490fa09b6eb7bd044ef99d8c4414f",
+        "path": "LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/warp-tech/russh/183a22e8f8f490fa09b6eb7bd044ef99d8c4414f/LICENSE.txt"
+      },
+      "retrieved": "2026-12-09",
+      "note": "Declared Apache-2.0. Commit from .cargo_vcs_info.json (path_in_vcs \"pageant\"); the published crate contains no licence file; LICENSE.txt is the text in the repository at that commit (repository root)."
+    },
+    {
+      "kind": "rust",
+      "component": "profiling",
+      "version": "1.0.18",
+      "spdx": "MIT",
+      "file": "profiling-1.0.18.MIT.txt",
+      "sha256": "c8167fdeeed46d3f244d3f85c5bf998ce889343691c32be2c61a8bc4b5c08333",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/aclysma/profiling",
+        "commit": "8271551172eb6fa4cba47369aedd93790c623df9",
+        "path": "LICENSE-MIT",
+        "url": "https://raw.githubusercontent.com/aclysma/profiling/8271551172eb6fa4cba47369aedd93790c623df9/LICENSE-MIT"
+      },
+      "retrieved": "2026-12-01",
+      "note": "Declared MIT OR Apache-2.0. Commit from .cargo_vcs_info.json (path_in_vcs profiling); profiling/ has no licence file at that commit, the repository root has LICENSE-APACHE and LICENSE-MIT."
+    },
+    {
+      "kind": "rust",
+      "component": "rquickjs-core",
+      "version": "0.14.0",
+      "spdx": "MIT",
+      "file": "rquickjs-core-0.14.0.MIT.txt",
+      "sha256": "976ad3d07927343ab99b31510625acba89eac8e0e517c712925620ddeda91b70",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/DelSkayn/rquickjs",
+        "commit": "d7ef5eeae702fea24c03643064de454f1c1dd4b0",
+        "path": "LICENSE",
+        "url": "https://raw.githubusercontent.com/DelSkayn/rquickjs/d7ef5eeae702fea24c03643064de454f1c1dd4b0/LICENSE"
+      },
+      "retrieved": "2026-12-09",
+      "note": "Declared MIT. Commit from .cargo_vcs_info.json (path_in_vcs \"core\"); the published crate contains no licence file; LICENSE is the text in the repository at that commit (repository root)."
+    },
+    {
+      "kind": "rust",
+      "component": "rquickjs-sys",
+      "version": "0.14.0",
+      "spdx": "MIT",
+      "file": "rquickjs-sys-0.14.0.MIT.txt",
+      "sha256": "976ad3d07927343ab99b31510625acba89eac8e0e517c712925620ddeda91b70",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/DelSkayn/rquickjs",
+        "commit": "d7ef5eeae702fea24c03643064de454f1c1dd4b0",
+        "path": "LICENSE",
+        "url": "https://raw.githubusercontent.com/DelSkayn/rquickjs/d7ef5eeae702fea24c03643064de454f1c1dd4b0/LICENSE"
+      },
+      "retrieved": "2026-12-09",
+      "note": "Declared MIT. Commit from .cargo_vcs_info.json (path_in_vcs \"sys\"); the published crate contains no licence file; LICENSE is the text in the repository at that commit (repository root)."
+    },
+    {
+      "kind": "rust",
+      "component": "russh",
+      "version": "0.65.2",
+      "spdx": "Apache-2.0",
+      "file": "russh-0.65.2.Apache-2.0.txt",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/warp-tech/russh",
+        "commit": "56a999871aa134072e4f2a7395fe2de313870e21",
+        "path": "LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/warp-tech/russh/56a999871aa134072e4f2a7395fe2de313870e21/LICENSE.txt"
+      },
+      "retrieved": "2026-12-09",
+      "note": "Declared Apache-2.0. Commit from .cargo_vcs_info.json (path_in_vcs \"russh\"); the published crate contains no licence file; LICENSE.txt is the text in the repository at that commit (repository root)."
+    },
+    {
+      "kind": "rust",
+      "component": "russh-cryptovec",
+      "version": "0.62.0",
+      "spdx": "Apache-2.0",
+      "file": "russh-cryptovec-0.62.0.Apache-2.0.txt",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/warp-tech/russh",
+        "commit": "907c732562c5732aad6c140dba958eafddc41ba0",
+        "path": "LICENSE.txt",
+        "url": "https://raw.githubusercontent.com/warp-tech/russh/907c732562c5732aad6c140dba958eafddc41ba0/LICENSE.txt"
+      },
+      "retrieved": "2026-12-09",
+      "note": "Declared Apache-2.0. Commit from .cargo_vcs_info.json (path_in_vcs \"cryptovec\"); the published crate contains no licence file; LICENSE.txt is the text in the repository at that commit (repository root)."
+    },
+    {
+      "kind": "rust",
+      "component": "russh-util",
+      "version": "0.52.0",
+      "spdx": "Apache-2.0",
+      "file": "russh-util-0.52.0.Apache-2.0.txt",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "source": {
+        "type": "upstream-repository",
+        "repository": "https://github.com/warp-tech/russh",
+        "commit": "3d09c20c52a542ffa327723d3a44cb1edd9b0ca4",
+        "path": "LICENSE-2.0.txt",
+        "url": "https://raw.githubusercontent.com/warp-tech/russh/3d09c20c52a542ffa327723d3a44cb1edd9b0ca4/LICENSE-2.0.txt"
+      },
+      "retrieved": "2026-12-09",
+      "note": "Declared Apache-2.0. Commit from .cargo_vcs_info.json (path_in_vcs \"russh-util\"); the published crate contains no licence file; LICENSE-2.0.txt is the text in the repository at that commit (repository root)."
+    }
+  ]
+}

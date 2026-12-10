@@ -5,7 +5,7 @@
 #            while collecting -Bytes and checking them against the pattern (seed 2)
 #   demo   – print ANSI colours and Korean text every second, echo input (UI checks)
 #
-# The pattern matches `pattern()` in src-tauri/src/transport/serial_hw_tests.rs.
+# The pattern matches `pattern()` in crates/tw-core/src/transport/serial_hw_tests.rs.
 param(
   [Parameter(Mandatory)][string]$Port,
   [int]$Baud = 115200,

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=TermWorker
+Comment=Serial, SSH, Telnet and raw TCP terminal
+Exec=termworker
+Icon=termworker
+Terminal=false
+Categories=Development;
+StartupWMClass=termworker
