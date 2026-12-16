@@ -87,12 +87,12 @@ impl App {
     }
 
     /// The output panel above the status bar.
-    pub(super) fn script_panel(&mut self, ui: &mut Ui) {
+    pub(super) fn script_panel(&mut self, ui: &mut Ui, blocked: bool) {
         if self.script.saved_height.is_none() {
             self.script.saved_height = self.settings.get(|s| s.panel_height.get(PANEL_KEY).map(|h| *h as f32));
         }
         let saved = self.script.saved_height;
-        let out = crate::ui::script_panel::dock(ui, &mut self.script, saved);
+        let out = crate::ui::script_panel::dock(ui, &mut self.script, saved, blocked);
         if let Some(h) = out.save_height {
             self.save_script_height(h);
         }

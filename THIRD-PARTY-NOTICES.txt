@@ -2046,7 +2046,7 @@ wnaf 0.14.1
   Source       : https://github.com/RustCrypto/elliptic-curves
   Licence text : [L2]
 
-worker-ui 0.3.2
+worker-ui 0.4.0
   Licence used : MIT
   Declared     : MIT OR Apache-2.0
   Source       : https://github.com/donghyunpark-dhplab/WorkerUI
@@ -8826,7 +8826,7 @@ DEALINGS IN THE SOFTWARE.
 ------------------------------------------------------------------------------
 [L141] MIT   (file name: LICENSE-MIT)
 Applies to 1 component:
-  worker-ui 0.3.2
+  worker-ui 0.4.0
 ------------------------------------------------------------------------------
 
 MIT License

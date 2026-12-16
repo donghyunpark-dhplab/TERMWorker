@@ -73,13 +73,16 @@ pub fn show(ctx: &Context, run: &RunView, run_again_blocked: Option<&str>) -> Ve
         ui.separator();
         result_row(ui, run);
         right_row(ui, |ui| {
-            let close = ui.add_enabled(!running, egui::Button::new(t("common.btn_close")));
+            let close =
+                ui.add_enabled(!running, egui::Button::new(worker_ui::widgets::button_text(ui, t("common.btn_close"))));
             let close = if running { close.on_disabled_hover_text(t("upload.close_wait")) } else { close };
             if close.clicked() {
                 actions.push(UploadAction::Close);
             }
-            let again =
-                ui.add_enabled(run_again_blocked.is_none() && !running, egui::Button::new(t("upload.btn_run_again")));
+            let again = ui.add_enabled(
+                run_again_blocked.is_none() && !running,
+                egui::Button::new(worker_ui::widgets::button_text(ui, t("upload.btn_run_again"))),
+            );
             let again = match (running, run_again_blocked) {
                 (true, _) => again.on_disabled_hover_text(t("upload.run_again_wait")),
                 (false, Some(why)) => again.on_disabled_hover_text(why),
@@ -88,7 +91,7 @@ pub fn show(ctx: &Context, run: &RunView, run_again_blocked: Option<&str>) -> Ve
             if again.clicked() {
                 actions.push(UploadAction::RunAgain);
             }
-            if running && ui.button(t("tftp.btn_stop")).clicked() {
+            if running && worker_ui::widgets::button(ui, t("tftp.btn_stop")).clicked() {
                 actions.push(UploadAction::Stop);
             }
         });
@@ -108,7 +111,8 @@ fn body(ui: &mut Ui, run: &RunView) {
     for p in &run.picked {
         let name =
             p.path.file_name().map_or_else(|| p.path.display().to_string(), |n| n.to_string_lossy().into_owned());
-        ui.add(egui::Label::new(RichText::new(name).monospace()).wrap()).on_hover_text(p.path.display().to_string());
+        ui.add(egui::Label::new(crate::theme::data(ui, name).monospace()).wrap())
+            .on_hover_text(p.path.display().to_string());
         let time: DateTime<Local> = p.modified.into();
         let mut info = format!("{} · {}", time.format("%Y-%m-%d %H:%M:%S"), size_text(p.size));
         let shown = p.path.display().to_string();
@@ -136,7 +140,7 @@ fn step(ui: &mut Ui, row: &StepRow) {
                 Phase::After => tf("upload.after_n", &[("n", &(row.index + 1).to_string())]),
             };
             ui.label(RichText::new(name).strong());
-            ui.label(status_text(row));
+            ui.label(crate::theme::data(ui, status_text(row)));
             if row.no_code {
                 if row.status != StepStatus::NotRun && row.status != StepStatus::Running {
                     ui.label(RichText::new(t("upload.no_exit_code")).color(state_color(StateColor::Red)));
@@ -181,7 +185,7 @@ fn copies(ui: &mut Ui, run: &RunView) {
     ui.label(RichText::new(tf("upload.copy_heading", &[("dir", &run.config.remote_dir)])).strong());
     for c in &run.copies {
         let frac = if c.total == 0 { 0.0 } else { (c.sent as f32 / c.total as f32).clamp(0.0, 1.0) };
-        ui.label(format!("{} · {} / {}", c.file, size_text(c.sent), size_text(c.total)));
+        ui.label(crate::theme::data(ui, format!("{} · {} / {}", c.file, size_text(c.sent), size_text(c.total))));
         ui.add(egui::ProgressBar::new(frac).desired_width(ui.available_width().min(520.0)).show_percentage());
         if let Some(path) = &c.remote_path {
             ui.label(RichText::new(format!("\u{2192} {path}")).monospace().weak());

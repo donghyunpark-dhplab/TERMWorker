@@ -163,6 +163,9 @@ fn unit(ui: &mut Ui, text: &str) {
 
 /// The rule table. Hits are shown for enabled rules while a run is known.
 pub fn rule_table(ui: &mut Ui, tab: &mut SimTab, marks: &Marks, out: &mut Vec<SimAction>) {
+    // The rows hold input fields (34): the combo boxes and the other cells take that height too, so a
+    // row's cells line up at the top and the bottom.
+    ui.spacing_mut().interact_size.y = worker_ui::theme::FIELD_HEIGHT;
     let error = palette_of(ui).error_text;
     let do_w = (ui.available_width() - FIXED_COLUMNS).clamp(140.0, 640.0);
     let show_hits = tab.run.is_some();
@@ -191,13 +194,13 @@ pub fn rule_table(ui: &mut Ui, tab: &mut SimTab, marks: &Marks, out: &mut Vec<Si
             let sum = crate::i18n::model_msg(&summary_msg(&r.actions));
             let was = r.enabled;
             let mut en = r.enabled;
-            let cb = ui.checkbox(&mut en, "").on_hover_text(t("sim.col_on_tip"));
+            let cb = worker_ui::widgets::checkbox(ui, &mut en, "").on_hover_text(t("sim.col_on_tip"));
             cb.widget_info(|| {
                 egui::WidgetInfo::selected(egui::Role::CheckBox, true, was, format!("{} {}", t("sim.col_on"), i + 1))
             });
             r.enabled = en;
             let mut row = cb.rect;
-            let mut num = RichText::new((i + 1).to_string()).monospace();
+            let mut num = RichText::new((i + 1).to_string());
             if bad {
                 num = num.color(error);
             }
@@ -213,6 +216,7 @@ pub fn rule_table(ui: &mut Ui, tab: &mut SimTab, marks: &Marks, out: &mut Vec<Si
                     .selected_text(trigger_label(before))
                     .width(120.0)
                     .show_ui(ui, |ui| {
+                        worker_ui::widgets::menu_items(ui);
                         for k in [
                             TriggerKind::Text,
                             TriggerKind::Char,
@@ -232,7 +236,7 @@ pub fn rule_table(ui: &mut Ui, tab: &mut SimTab, marks: &Marks, out: &mut Vec<Si
             // Do
             let what = ui.allocate_ui(egui::vec2(do_w, ui.spacing().interact_size.y), |ui| {
                 ui.set_min_width(do_w);
-                let l = ui.add(Label::new(sum.as_str()).truncate().sense(Sense::click()));
+                let l = ui.add(Label::new(crate::theme::data(ui, sum.as_str())).truncate().sense(Sense::click()));
                 if l.clicked() {
                     pick = Some(i);
                 }
@@ -249,6 +253,7 @@ pub fn rule_table(ui: &mut Ui, tab: &mut SimTab, marks: &Marks, out: &mut Vec<Si
                     .selected_text(label)
                     .width(110.0)
                     .show_ui(ui, |ui| {
+                        worker_ui::widgets::menu_items(ui);
                         ui.selectable_value(&mut r.if_running, IfRunning::Ignore, t("sim.if_ignore"));
                         ui.selectable_value(&mut r.if_running, IfRunning::Queue, t("sim.if_queue"));
                     })
@@ -262,7 +267,7 @@ pub fn rule_table(ui: &mut Ui, tab: &mut SimTab, marks: &Marks, out: &mut Vec<Si
             } else {
                 "–".into()
             };
-            row = row.union(ui.label(RichText::new(hit).monospace()).rect);
+            row = row.union(ui.label(crate::theme::data(ui, hit).monospace()).rect);
             // Move up, down, delete
             let tools = ui.horizontal(|ui| {
                 ui.add_enabled_ui(i > 0, |ui| {
@@ -313,8 +318,12 @@ pub fn rule_table(ui: &mut Ui, tab: &mut SimTab, marks: &Marks, out: &mut Vec<Si
             out.push(SimAction::DeleteRule(i));
         }
     }
+}
+
+/// [Add rule] and the hint, under the rule table and outside its scroll area, so the button is never cut.
+pub fn add_rule_row(ui: &mut Ui, tab: &mut SimTab) {
     ui.horizontal(|ui| {
-        if ui.button(t("sim.btn_add_rule")).clicked() {
+        if worker_ui::widgets::button(ui, t("sim.btn_add_rule")).clicked() {
             tab.file.rules.push(new_rule());
             tab.selected = Some(tab.file.rules.len() - 1);
         }
@@ -383,9 +392,10 @@ pub fn action_editor(ui: &mut Ui, tab: &mut SimTab, marks: &Marks) {
 }
 
 fn add_menu(ui: &mut Ui, label: &str, mut add: impl FnMut(Action)) {
-    ui.menu_button(label, |ui| {
+    ui.menu_button(worker_ui::widgets::button_text(ui, label), |ui| {
+        worker_ui::widgets::menu_items(ui);
         for ty in ActionType::ALL {
-            if ui.button(action_label(ty)).on_hover_text(action_hint(ty)).clicked() {
+            if worker_ui::widgets::button(ui, action_label(ty)).on_hover_text(action_hint(ty)).clicked() {
                 add(new_action(ty));
                 ui.close();
             }
@@ -496,6 +506,7 @@ fn fields(ui: &mut Ui, a: &mut Action, err: &dyn Fn(&str) -> Option<String>) {
         Action::RepeatUntil { until, pattern, max, .. } => {
             let label = |u: Until| if u == Until::Received { t("sim.until_received") } else { t("sim.until_stopped") };
             egui::ComboBox::from_id_salt("until").selected_text(label(*until)).width(100.0).show_ui(ui, |ui| {
+                worker_ui::widgets::menu_items(ui);
                 for u in [Until::Received, Until::Stopped] {
                     ui.selectable_value(until, u, label(u));
                 }
@@ -525,6 +536,7 @@ fn limit_tip((min, max): (f64, f64)) -> String {
 
 fn pattern_fields(ui: &mut Ui, salt: &str, kind: &mut PatternKind, value: &mut String, error: Option<&str>) {
     egui::ComboBox::from_id_salt((salt, "kind")).selected_text(pattern_label(*kind)).width(120.0).show_ui(ui, |ui| {
+        worker_ui::widgets::menu_items(ui);
         for k in [PatternKind::Text, PatternKind::Char, PatternKind::Hex, PatternKind::Byte] {
             ui.selectable_value(kind, k, pattern_label(k));
         }

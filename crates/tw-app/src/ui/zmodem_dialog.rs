@@ -44,12 +44,14 @@ pub fn show(ctx: &Context, remote_sends: bool, state: &ZmodemUi) -> Option<Zmode
             ui.horizontal(|ui| {
                 let mut dir = state.dir.clone().unwrap_or_default();
                 let button = ui.spacing().interact_size.y + ui.spacing().item_spacing.x;
-                ui.add(
+                ui.add(worker_ui::widgets::text_edit(
+                    ui,
                     TextEdit::singleline(&mut dir)
                         .interactive(false)
                         .font(egui::TextStyle::Monospace)
                         .desired_width((ui.available_width() - button).max(80.0)),
-                );
+                    false,
+                ));
                 ui.add_enabled_ui(!state.picking, |ui| {
                     if icon_only_button(ui, WIcon::FolderOpen, ICON_SMALL, t("zmodem.choose_folder_tip")).clicked() {
                         folder = true;

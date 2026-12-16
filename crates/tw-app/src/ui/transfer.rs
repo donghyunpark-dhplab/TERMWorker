@@ -40,7 +40,7 @@ pub const SWEEP_SECONDS: f64 = 1.2;
 
 /// The width of the Transfer menu and the HDLC button in the bar (they fold into More together with Options).
 pub fn bar_width(ui: &Ui) -> f32 {
-    let body = |s: &str| text_width(ui, s, TextStyle::Body);
+    let body = |s: &str| text_width(ui, s, TextStyle::Button);
     let pad = 2.0 * ui.spacing().button_padding.x;
     let gap = ui.spacing().item_spacing.x;
     // The menu button, then the toggle button with its own padding.
@@ -58,9 +58,9 @@ fn transfer_menu(ui: &mut Ui, tab: &Tab, actions: &mut Vec<StatusAction>) {
     let can = tab.can_transfer();
     let running = tab.transfer_active();
     let label = if running {
-        RichText::new(t("transfer.menu")).color(state_color(StateColor::Red))
+        worker_ui::widgets::button_text(ui, t("transfer.menu")).color(state_color(StateColor::Red))
     } else {
-        RichText::new(t("transfer.menu"))
+        worker_ui::widgets::button_text(ui, t("transfer.menu"))
     };
     let resp = ui.add_enabled_ui(can, |ui| ui.menu_button(label, |ui| entries(ui, true, "", actions))).inner.response;
     if can {
@@ -92,7 +92,7 @@ pub fn fold_entries(ui: &mut Ui, tab: &Tab, actions: &mut Vec<StatusAction>) {
     ui.separator();
     let mut open = tab.xfer.hdlc.open;
     let tip = t(if open { "hdlc.hide_tip" } else { "hdlc.show_tip" });
-    if ui.checkbox(&mut open, t("hdlc.title")).on_hover_text(tip).changed() {
+    if worker_ui::widgets::checkbox(ui, &mut open, t("hdlc.title")).on_hover_text(tip).changed() {
         actions.push(StatusAction::HdlcPanel);
     }
     ui.separator();
@@ -102,6 +102,7 @@ pub fn fold_entries(ui: &mut Ui, tab: &Tab, actions: &mut Vec<StatusAction>) {
 
 /// The menu's entries: a heading and one line per protocol (a hint under the name), for Send and Receive.
 fn entries(ui: &mut Ui, can: bool, why: &str, actions: &mut Vec<StatusAction>) {
+    worker_ui::widgets::menu_items(ui);
     ui.set_min_width(300.0);
     for (sending, list) in [(true, &SEND_PROTOCOLS[..]), (false, &RECEIVE_PROTOCOLS[..])] {
         if !sending {
@@ -201,7 +202,7 @@ pub fn progress_panel(ctx: &Context, area: Rect, p: &Progress) -> ProgressOut {
                     let what = t(if p.sending { "transfer.sending" } else { "transfer.receiving" });
                     ui.label(RichText::new(format!("{what} · {}", protocol_name(p.protocol))).strong());
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.button(t("common.btn_cancel")).clicked() {
+                        if worker_ui::widgets::button(ui, t("common.btn_cancel")).clicked() {
                             out.cancel = true;
                         }
                     });

@@ -1,6 +1,6 @@
 [package]
 name = "tw-app"
-version = "0.4.0"
+version = "0.5.0"
 description = "TermWorker - a clean, fast terminal for Serial, SSH, Telnet and raw TCP"
 license = "MIT OR Apache-2.0"
 edition = "2021"
@@ -19,7 +19,7 @@ tw-core = { path = "../tw-core" }
 tw-model = { path = "../tw-model" }
 eframe = { version = "0.37.0", default-features = false, features = ["glow", "clipboard"] }
 # Worker-series UI parts (theme, fonts, icons, panels, dialogs). Same public rev as the other products.
-worker-ui = { git = "https://github.com/donghyunpark-dhplab/WorkerUI", rev = "a840be7271a4b70825fcc028a5015ffe76af8e0f" }
+worker-ui = { git = "https://github.com/donghyunpark-dhplab/WorkerUI", rev = "d05641ff319c767aae57bea531c42033c7bec2a4" }
 # Terminal grid and VT parser (src/term/). Apache-2.0.
 alacritty_terminal = "0.26.0"
 unicode-width = "0.2"
@@ -45,7 +45,7 @@ winresource = "0.1.34"
 png = "0.18"
 # tools_tests.rs: the helper path the .deb must ship to (same workspace).
 tw-bind69 = { path = "../tw-bind69" }
-worker-ui = { git = "https://github.com/donghyunpark-dhplab/WorkerUI", rev = "a840be7271a4b70825fcc028a5015ffe76af8e0f", features = ["test-support"] }
+worker-ui = { git = "https://github.com/donghyunpark-dhplab/WorkerUI", rev = "d05641ff319c767aae57bea531c42033c7bec2a4", features = ["test-support"] }
 
 # Native file dialogs on Windows only (default features off: no gtk backend). Linux: see src/files.rs.
 [target.'cfg(windows)'.dependencies]

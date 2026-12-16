@@ -916,3 +916,78 @@ fn a_double_click_on_a_saved_ssh_session_leaves_the_password_field_focused() {
         assert_eq!(h.app.tabs[0].state.secret(), Some("hunter2"), "{lang:?}: the answer is the typed text");
     }
 }
+
+/// SRF-2: while a dialog is open nothing behind it reacts, the status bar included (the bar and the script panel
+/// were drawn before the old root `disable`, so they stayed live).
+#[test]
+fn a_dialog_blocks_the_status_bar_behind_it() {
+    for lang in [Lang::En, Lang::Ko] {
+        let _l = i18n::test_lang(lang);
+        let mut h = H::new(DEFAULT_WINDOW, &[]);
+        h.open_raw(closed_port(), "Net");
+        let (_, disabled) = button(&h.out, crate::text::TFTP).expect("the TFTP button");
+        assert!(!disabled, "{lang:?}: live without a dialog");
+        h.app.open_new_dialog(ConnectionKind::Serial);
+        h.settle();
+        assert!(h.app.dialog.is_some());
+        for name in [crate::text::TFTP, i18n::t("sim.status"), i18n::t("log.btn_log")] {
+            let (at, disabled) = testkit::nodes(&h.out)
+                .into_iter()
+                .filter(|(_, l, _, _)| l.as_deref().is_some_and(|l| l == name || l.starts_with(&format!("{name} "))))
+                .map(|(_, _, r, d)| (r.center(), d))
+                .next()
+                .unwrap_or_else(|| panic!("{lang:?}: no {name}: {:?}", testkit::texts(&h.out)));
+            assert!(disabled, "{lang:?}: {name} is disabled behind a dialog");
+            for events in testkit::pointer_click(at) {
+                h.run(events);
+            }
+        }
+        h.settle();
+        assert!(!h.app.tftp.open && !h.app.sim.has_ask(), "{lang:?}: a click behind the dialog did nothing");
+        // Back to normal when the dialog is gone: the same button works.
+        h.click(i18n::t("common.btn_cancel"));
+        assert!(h.app.dialog.is_none());
+        h.click(crate::text::TFTP);
+        assert!(h.app.tftp.open, "{lang:?}: live again");
+    }
+}
+
+/// SRF-2: behind an open card the scrim is the only shade, once. The panels keep opaque fills while their content is
+/// disabled; a root `Ui` disabled before them drew the fills half transparent, and the window far darker.
+#[test]
+fn the_scrim_is_the_only_shade_behind_an_open_dialog() {
+    for (theme, tab) in
+        [(egui::Theme::Light, false), (egui::Theme::Dark, false), (egui::Theme::Light, true), (egui::Theme::Dark, true)]
+    {
+        let mut h = H::new(vec2(1600.0, 900.0), &[]);
+        h.ctx.set_theme(theme);
+        // With a tab the terminal paints its own dark background: it stays opaque under the scrim too, so
+        // the light surface does not show through it.
+        if tab {
+            h.open_raw(closed_port(), "t");
+        }
+        h.app.open_new_dialog(ConnectionKind::Serial);
+        // Enough passes for the scrim's fade-in to end.
+        for _ in 0..60 {
+            h.run(Vec::new());
+        }
+        fn walk(s: &egui::Shape, found: &mut Vec<egui::Color32>) {
+            match s {
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, found)),
+                egui::Shape::Rect(r) if r.rect.width() >= 1000.0 && r.rect.height() >= 30.0 && r.fill.a() > 0 => {
+                    found.push(r.fill)
+                }
+                _ => {}
+            }
+        }
+        let mut large = Vec::new();
+        for c in &h.out.shapes {
+            walk(&c.shape, &mut large);
+        }
+        let scrim = worker_ui::card::scrim_color(&h.ctx);
+        assert_eq!(large.iter().filter(|c| **c == scrim).count(), 1, "{theme:?}: one scrim: {large:?}");
+        let panels: Vec<_> = large.iter().filter(|c| **c != scrim).collect();
+        assert!(panels.len() >= 2, "{theme:?}: the status bar and the central panel: {large:?}");
+        assert!(panels.iter().all(|c| c.a() == 255), "{theme:?} tab {tab}: opaque fills: {large:?}");
+    }
+}

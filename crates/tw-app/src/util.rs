@@ -15,3 +15,8 @@ pub fn open_folder(folder: &std::path::Path) {
         log::warn!("cannot open {}: {e}", folder.display());
     }
 }
+
+/// The side of an icon-only button (`worker_ui::widgets::icon_only_button`): a square, as tall as a text button.
+pub fn icon_button_side(ui: &Ui, size: f32) -> f32 {
+    (size + 2.0 * ui.spacing().button_padding.y).max(ui.spacing().interact_size.y)
+}

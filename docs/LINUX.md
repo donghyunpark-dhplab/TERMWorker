@@ -42,7 +42,7 @@ groups | grep dialout
 
 ### TFTP 서버의 69번 포트
 
-리눅스는 1024 아래 포트를 root만 열 수 있게 합니다. **deb로 설치하면** 설치 스크립트가 `setcap cap_net_bind_service=+ep /usr/bin/termworker`로 이 권한 하나만 주므로 TermWorker의 TFTP 서버가 69번에서 바로 동작합니다(업그레이드 때도 다시 줌). **AppImage**나 직접 빌드한 실행 파일은 6969처럼 1024 이상 포트를 쓰고, U-Boot에서 `setenv tftpdstp 6969`로 맞춥니다. 직접 빌드한 파일에 권한을 줄 때는 `sudo setcap cap_net_bind_service=+ep <실행 파일>`(`/tmp`처럼 `nosuid`로 마운트된 곳에서는 무시됨). 방화벽(ufw)이 켜져 있으면 요청 포트 하나만 열면 됩니다: `sudo ufw allow 69/udp`.
+리눅스는 1024 아래 포트를 root만 열 수 있게 합니다. **deb로 설치하면** 설치 스크립트가 작은 도우미 `/usr/lib/TermWorker/termworker-bind69`에만 `setcap cap_net_bind_service=+ep`로 이 권한 하나를 줍니다. 도우미가 UDP 69번을 열어 TermWorker에 넘기므로 TFTP 서버가 69번에서 바로 동작하고, TermWorker 본체(`/usr/bin/termworker`)에는 권한이 없습니다(업그레이드 때도 다시 줌). **AppImage**나 직접 빌드한 실행 파일은 6969처럼 1024 이상 포트를 쓰고, U-Boot에서 `setenv tftpdstp 6969`로 맞춥니다. 직접 빌드한 파일에 권한을 줄 때는 `sudo setcap cap_net_bind_service=+ep <실행 파일>`(`/tmp`처럼 `nosuid`로 마운트된 곳에서는 무시됨). 방화벽(ufw)이 켜져 있으면 요청 포트 하나만 열면 됩니다: `sudo ufw allow 69/udp`.
 
 ### AppImage에 들어 있는 라이브러리
 
@@ -72,7 +72,7 @@ scripts/release/linux/build.sh   # Docker 필요(docker 그룹). 결과: release
 ```
 
 - Ubuntu 22.04 컨테이너(`scripts/release/linux/Dockerfile`) 안에서 `cargo build --release`, `cargo deb`(설정은 `crates/tw-app/Cargo.toml`의 `[package.metadata.deb]`), AppImage(`packaging/linux/`의 AppRun·desktop·metainfo, appimagetool)를 만듭니다. Ubuntu 22.04 이상에서 실행되는 것이 목표입니다.
-- deb는 0.3.2와 같습니다: 패키지 이름 `term-worker`, `/usr/bin/termworker`, `/usr/share/applications/TermWorker.desktop`, 아이콘 `hicolor/{32x32,128x128,512x512}/apps/termworker.png`, 문서는 `/usr/lib/TermWorker/`(LICENSE-MIT, LICENSE-APACHE, THIRD-PARTY-NOTICES.txt), 설치 뒤 `setcap`(`packaging/linux/deb-scripts/postinst`). 창의 app id와 `StartupWMClass`는 둘 다 `termworker`입니다.
+- deb는 0.3.2와 같습니다: 패키지 이름 `term-worker`, `/usr/bin/termworker`, `/usr/share/applications/TermWorker.desktop`, 아이콘 `hicolor/{32x32,128x128,512x512}/apps/termworker.png`, 문서는 `/usr/lib/TermWorker/`(LICENSE-MIT, LICENSE-APACHE, THIRD-PARTY-NOTICES.txt), 포트 69 도우미 `/usr/lib/TermWorker/termworker-bind69`, 설치 뒤 도우미에만 `setcap`(`packaging/linux/deb-scripts/postinst`; 본체에 남은 예전 권한은 지움). 창의 app id와 `StartupWMClass`는 둘 다 `termworker`입니다.
 - 실행 파일과 AppImage 안의 모든 라이브러리가 glibc 2.35 이하만 요구하는지 검사합니다. 하나라도 넘으면 실패합니다.
 - 결과 폴더에 `SHA256SUMS`도 함께 만듭니다.
 - 작업 트리를 그대로 복사해서 빌드합니다. 커밋하지 않은 변경도 들어갑니다. 판매용 파일은 깨끗한 트리에서 만듭니다.

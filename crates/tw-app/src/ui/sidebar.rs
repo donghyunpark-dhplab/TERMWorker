@@ -90,7 +90,7 @@ pub fn show(ui: &mut Ui, store: &Store, state: &mut SidebarState) -> Vec<Sidebar
         if store.profiles().is_empty() {
             ui.add_space(8.0);
             ui.label(RichText::new(t("sidebar.empty")).weak());
-            if ui.button(t("common.btn_new_session")).clicked() {
+            if worker_ui::widgets::button(ui, t("common.btn_new_session")).clicked() {
                 actions.push(SidebarAction::New);
             }
         } else if list.is_empty() {
@@ -145,7 +145,7 @@ fn session_row(ui: &mut Ui, p: &Profile) -> Option<SidebarAction> {
         FontId::new(ICON_MEDIUM, egui::FontFamily::Name(ICON_FAMILY.into())),
         ui.visuals().text_color(),
     );
-    let buttons_w = if hot { 3.0 * (ICON_SMALL + 2.0 * ui.spacing().button_padding.x + 2.0) } else { 0.0 };
+    let buttons_w = if hot { 3.0 * (crate::util::icon_button_side(ui, ICON_SMALL) + 2.0) } else { 0.0 };
     let text_rect = egui::Rect::from_min_max(
         egui::pos2(rect.left() + 28.0, rect.top() + 3.0),
         egui::pos2(rect.right() - buttons_w - 4.0, rect.bottom() - 3.0),
@@ -163,7 +163,7 @@ fn session_row(ui: &mut Ui, p: &Profile) -> Option<SidebarAction> {
     {
         // The buttons always exist as widgets (drawn clear while the row is not hot): a press that lands on one
         // before a frame showed it must not fall through to the row and open a tab.
-        let full_w = 3.0 * (ICON_SMALL + 2.0 * ui.spacing().button_padding.x + 2.0);
+        let full_w = 3.0 * (crate::util::icon_button_side(ui, ICON_SMALL) + 2.0);
         let btn_rect = egui::Rect::from_min_max(
             egui::pos2(rect.right() - full_w, rect.top()),
             egui::pos2(rect.right() - 2.0, rect.bottom()),

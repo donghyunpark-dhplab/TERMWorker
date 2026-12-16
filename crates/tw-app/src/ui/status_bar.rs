@@ -244,7 +244,7 @@ fn measure(
     script: &crate::ui::script_panel::MenuState,
     upload: &UploadBtn,
 ) -> Widths {
-    let body = |s: &str| text_width(ui, s, TextStyle::Body);
+    let body = |s: &str| text_width(ui, s, TextStyle::Button);
     let gap = ui.spacing().item_spacing.x;
     let pad = 2.0 * ui.spacing().button_padding.x;
     let size = text_width(ui, &size_text(tab.view.size()), TextStyle::Monospace);
@@ -282,7 +282,10 @@ fn upload_button(ui: &mut Ui, upload: &UploadBtn, actions: &mut Vec<StatusAction
         return;
     }
     let (label, tip) = upload_texts(upload);
-    let r = ui.add_enabled(upload.running || upload.blocked.is_none(), egui::Button::new(label));
+    let r = ui.add_enabled(
+        upload.running || upload.blocked.is_none(),
+        egui::Button::new(worker_ui::widgets::button_text(ui, label)),
+    );
     let r = match (&upload.blocked, upload.running) {
         (Some(why), false) => r.on_disabled_hover_text(why),
         _ => r.on_hover_text(tip),
@@ -295,7 +298,10 @@ fn upload_button(ui: &mut Ui, upload: &UploadBtn, actions: &mut Vec<StatusAction
 /// The same as an entry of the More menu.
 fn upload_entry(ui: &mut Ui, upload: &UploadBtn, actions: &mut Vec<StatusAction>) {
     let (label, tip) = upload_texts(upload);
-    let r = ui.add_enabled(upload.running || upload.blocked.is_none(), egui::Button::new(label));
+    let r = ui.add_enabled(
+        upload.running || upload.blocked.is_none(),
+        egui::Button::new(worker_ui::widgets::button_text(ui, label)),
+    );
     let r = match (&upload.blocked, upload.running) {
         (Some(why), false) => r.on_disabled_hover_text(why),
         _ => r.on_hover_text(tip),
@@ -378,7 +384,7 @@ fn signals(ui: &mut Ui, tab: &Tab, live: bool, actions: &mut Vec<StatusAction>) 
 }
 
 fn break_button(ui: &mut Ui, live: bool, actions: &mut Vec<StatusAction>) {
-    let r = ui.add_enabled(live, egui::Button::new(text::BREAK));
+    let r = ui.add_enabled(live, egui::Button::new(worker_ui::widgets::button_text(ui, text::BREAK)));
     let r =
         if live { r.on_hover_text(t("status.break_tip")) } else { r.on_disabled_hover_text(t("status.not_connected")) };
     if r.clicked() {
@@ -388,7 +394,8 @@ fn break_button(ui: &mut Ui, live: bool, actions: &mut Vec<StatusAction>) {
 
 fn encoding_menu(ui: &mut Ui, tab: &Tab, actions: &mut Vec<StatusAction>) {
     let current = tab.profile.options.encoding.as_str();
-    ui.menu_button(encoding_label(current), |ui| {
+    ui.menu_button(worker_ui::widgets::button_text(ui, encoding_label(current)), |ui| {
+        worker_ui::widgets::menu_items(ui);
         for (value, label) in ENCODINGS {
             if ui.add(egui::Button::selectable(current == value, label)).clicked() {
                 actions.push(StatusAction::SetEncoding(value.to_string()));
@@ -401,22 +408,23 @@ fn encoding_menu(ui: &mut Ui, tab: &Tab, actions: &mut Vec<StatusAction>) {
 }
 
 fn option_entries(ui: &mut Ui, tab: &Tab, actions: &mut Vec<StatusAction>) {
+    worker_ui::widgets::menu_items(ui);
     let mut echo = tab.profile.options.local_echo;
-    if ui.checkbox(&mut echo, t("session.local_echo")).changed() {
+    if worker_ui::widgets::checkbox(ui, &mut echo, t("session.local_echo")).changed() {
         actions.push(StatusAction::LocalEcho(echo));
     }
     let mut cr = tab.profile.options.implicit_cr;
-    if ui.checkbox(&mut cr, t("session.implicit_cr")).changed() {
+    if worker_ui::widgets::checkbox(ui, &mut cr, t("session.implicit_cr")).changed() {
         actions.push(StatusAction::ImplicitCr(cr));
     }
-    if ui.button(t("menu.clear_scrollback")).clicked() {
+    if worker_ui::widgets::button(ui, t("menu.clear_scrollback")).clicked() {
         actions.push(StatusAction::ClearScrollback);
         ui.close();
     }
 }
 
 fn options_menu(ui: &mut Ui, tab: &Tab, actions: &mut Vec<StatusAction>) {
-    ui.menu_button(t("status.options"), |ui| option_entries(ui, tab, actions))
+    ui.menu_button(worker_ui::widgets::button_text(ui, t("status.options")), |ui| option_entries(ui, tab, actions))
         .response
         .on_hover_text(t("status.options_tip"));
 }
@@ -446,8 +454,10 @@ fn more_menu(
     }
     let tip = tf("status.more_tip", &[("items", &names.join(", "))]);
     ui.menu_button(icon_text(Icon::Ellipsis, ICON_SMALL), |ui| {
+        worker_ui::widgets::menu_items(ui);
         if serial && tier >= 2 {
-            let r = ui.add_enabled(live, egui::Button::new(t("status.break_menu")));
+            let r =
+                ui.add_enabled(live, egui::Button::new(worker_ui::widgets::button_text(ui, t("status.break_menu"))));
             let r = if live {
                 r.on_hover_text(t("status.break_tip"))
             } else {
@@ -463,14 +473,16 @@ fn more_menu(
         crate::ui::transfer::fold_entries(ui, tab, actions);
         ui.separator();
         let mut open = tftp.open;
-        if ui.checkbox(&mut open, tftp.label()).on_hover_text(tftp.tip()).changed() {
+        if worker_ui::widgets::checkbox(ui, &mut open, tftp.label()).on_hover_text(tftp.tip()).changed() {
             actions.push(StatusAction::ToggleTftp);
         }
-        ui.menu_button(t("script.btn_script"), |ui| crate::ui::script_panel::menu_body(ui, script, actions))
-            .response
-            .on_hover_text(&script.tip);
+        ui.menu_button(worker_ui::widgets::button_text(ui, t("script.btn_script")), |ui| {
+            crate::ui::script_panel::menu_body(ui, script, actions)
+        })
+        .response
+        .on_hover_text(&script.tip);
         let mut sim_open = sim.open;
-        if ui.checkbox(&mut sim_open, t("sim.status")).on_hover_text(sim_tip(sim)).changed() {
+        if worker_ui::widgets::checkbox(ui, &mut sim_open, t("sim.status")).on_hover_text(sim_tip(sim)).changed() {
             actions.push(StatusAction::ToggleSim);
         }
         if upload.visible {
@@ -483,9 +495,10 @@ fn more_menu(
 
 fn log_menu(ui: &mut Ui, tab: &Tab, live: bool, actions: &mut Vec<StatusAction>) {
     if let Some(path) = tab.state.log_path() {
-        let label = RichText::new(text::REC).color(state_color(StateColor::Red));
+        let label = worker_ui::widgets::button_text(ui, text::REC).color(state_color(StateColor::Red));
         ui.menu_button(label, |ui| {
-            if ui.button(t("log.stop")).clicked() {
+            worker_ui::widgets::menu_items(ui);
+            if worker_ui::widgets::button(ui, t("log.stop")).clicked() {
                 actions.push(StatusAction::StopLog);
                 ui.close();
             }
@@ -495,16 +508,18 @@ fn log_menu(ui: &mut Ui, tab: &Tab, live: bool, actions: &mut Vec<StatusAction>)
         return;
     }
     if !live {
-        ui.add_enabled(false, egui::Button::new(t("log.btn_log"))).on_disabled_hover_text(t("status.not_connected"));
+        ui.add_enabled(false, egui::Button::new(worker_ui::widgets::button_text(ui, t("log.btn_log"))))
+            .on_disabled_hover_text(t("status.not_connected"));
         return;
     }
-    ui.menu_button(t("log.btn_log"), |ui| {
+    ui.menu_button(worker_ui::widgets::button_text(ui, t("log.btn_log")), |ui| {
+        worker_ui::widgets::menu_items(ui);
         for (mode, label, tip) in [
             (LogMode::Raw, t("log.mode_raw"), t("log.mode_raw_tip")),
             (LogMode::Text, t("log.mode_text"), t("log.mode_text_tip")),
             (LogMode::Timestamped, t("log.mode_timestamped"), t("log.mode_timestamped_tip")),
         ] {
-            if ui.button(label).on_hover_text(tip).clicked() {
+            if worker_ui::widgets::button(ui, label).on_hover_text(tip).clicked() {
                 actions.push(StatusAction::StartLog(mode));
                 ui.close();
             }

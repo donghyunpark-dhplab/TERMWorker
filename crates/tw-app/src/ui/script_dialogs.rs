@@ -2,8 +2,8 @@
 //! script's name as the title. A confirmation has [Cancel] focused (RULES WIN-3), so Enter does not say
 //! yes by itself; Escape and a click outside are a No.
 
-use eframe::egui::{self, Context, Key, RichText, TextEdit};
-use worker_ui::dialog::{confirm_with_focus, right_row, Answer, ConfirmFocus, ConfirmTexts, Dialog, DialogButtons};
+use eframe::egui::{self, Context, Key, TextEdit};
+use worker_ui::dialog::{confirm_with_focus, Answer, ConfirmFocus, ConfirmTexts, Dialog, DialogButtons};
 
 use crate::i18n::t;
 use crate::script_host::{DialogKind, ScriptDialog};
@@ -54,7 +54,11 @@ fn text_question(ctx: &Context, d: &mut ScriptDialog, salt: (&str, u64, u64)) ->
     let ScriptDialog { script, message, value, focus, .. } = d;
     let shown = Dialog::new(salt, script, WIDTH).show(ctx, &mut open, &buttons, |ui| {
         ui.add(egui::Label::new(message.as_str()).wrap());
-        let edit = ui.add(TextEdit::singleline(value).password(password).desired_width(ui.available_width()));
+        let edit = ui.add(worker_ui::widgets::text_edit(
+            ui,
+            TextEdit::singleline(value).password(password).desired_width(ui.available_width()),
+            false,
+        ));
         hold_focus(ui, &edit, focus);
         if edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
             enter = true;
@@ -71,13 +75,15 @@ fn text_question(ctx: &Context, d: &mut ScriptDialog, salt: (&str, u64, u64)) ->
 fn choose(ctx: &Context, d: &mut ScriptDialog, salt: (&str, u64, u64)) -> Option<DialogAnswer> {
     let mut open = true;
     let mut picked = None;
-    let mut cancel = false;
     let first = std::mem::take(&mut d.focus);
-    let shown = Dialog::new(salt, &d.script, WIDTH).show_plain(ctx, &mut open, |ui| {
+    let shown = Dialog::new(salt, &d.script, WIDTH).show_plain(ctx, &mut open, t("common.btn_cancel"), |ui| {
         ui.add(egui::Label::new(d.message.as_str()).wrap());
         ui.add_space(4.0);
         for (i, option) in d.options.iter().enumerate() {
-            let r = ui.add(egui::Button::new(RichText::new(option)).min_size(egui::vec2(ui.available_width(), 0.0)));
+            let r = ui.add(
+                egui::Button::new(worker_ui::widgets::button_text(ui, option.as_str()))
+                    .min_size(egui::vec2(ui.available_width(), 0.0)),
+            );
             if i == 0 && first {
                 r.request_focus();
             }
@@ -85,16 +91,10 @@ fn choose(ctx: &Context, d: &mut ScriptDialog, salt: (&str, u64, u64)) -> Option
                 picked = Some(option.clone());
             }
         }
-        ui.add_space(4.0);
-        right_row(ui, |ui| {
-            if ui.button(t("common.btn_cancel")).clicked() {
-                cancel = true;
-            }
-        });
     })?;
     match picked {
         Some(p) => Some(DialogAnswer::Choice(p)),
-        None if cancel || shown.closed => Some(DialogAnswer::Dismissed),
+        None if shown.closed => Some(DialogAnswer::Dismissed),
         None => None,
     }
 }

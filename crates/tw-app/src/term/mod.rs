@@ -190,7 +190,10 @@ impl TermView {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
         }
 
-        let painter = ui.painter_at(outer);
+        // Opaque even in a disabled `Ui` (a dialog is open): the terminal's own dark background is a surface
+        // like a panel fill, and faded it would let the light surface show through under the scrim.
+        let mut painter = ui.painter_at(outer);
+        painter.set_opacity(1.0);
         painter.rect_filled(outer, 0.0, self.theme.bg);
         let metrics = render::Metrics::new(&painter, self.opts.font_size);
         self.screen.set_cell_px(metrics.cw.round() as u16, metrics.ch.round() as u16);

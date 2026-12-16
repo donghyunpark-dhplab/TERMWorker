@@ -46,8 +46,11 @@ pub fn secret_dialog(ctx: &Context, tab: &mut Tab) -> Option<SecretAnswer> {
             if prompt.error.is_some() {
                 notice_band(ui, NoticeKind::Warning, t("prompt.auth_failed"), |_| ());
             }
-            let edit =
-                ui.add(TextEdit::singleline(secret).password(true).hint_text(hint).desired_width(ui.available_width()));
+            let edit = ui.add(worker_ui::widgets::text_edit(
+                ui,
+                TextEdit::singleline(secret).password(true).hint_text(hint).desired_width(ui.available_width()),
+                false,
+            ));
             hold_focus(ui, &edit, focus);
             if edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
                 enter = true;
@@ -80,7 +83,7 @@ pub fn host_key_dialog(ctx: &Context, prompt: &HostKeyPrompt) -> Option<HostKeyD
             ui.label(RichText::new(tf("prompt.hostkey_fingerprint", &[("algorithm", &prompt.algorithm)])).strong());
             fingerprint(ui, RichText::new(&prompt.fingerprint).monospace(), 80, t("prompt.copy_fingerprint_tip"));
             ui.add(egui::Label::new(RichText::new(t("prompt.hostkey_compare")).small().weak()).wrap());
-            if ui.button(t("prompt.btn_once")).clicked() {
+            if worker_ui::widgets::button(ui, t("prompt.btn_once")).clicked() {
                 once = true;
             }
         });

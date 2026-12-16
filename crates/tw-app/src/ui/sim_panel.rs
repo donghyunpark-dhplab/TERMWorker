@@ -123,6 +123,7 @@ fn content(ui: &mut Ui, tab: &mut SimTab, env: &Env, actions: &mut Vec<SimAction
         .max_height(table_h)
         .auto_shrink([false, true])
         .show(ui, |ui| editor::rule_table(ui, tab, &marks, actions));
+    editor::add_rule_row(ui, tab);
     ui.separator();
     egui::ScrollArea::vertical()
         .id_salt(("sim-editor-scroll", env.tab_id))
@@ -170,17 +171,19 @@ fn header(ui: &mut Ui, tab: &mut SimTab, env: &Env, blockers: &[Problem], action
         ui.label(RichText::new(t("sim.status")).strong());
         let name = file_title(tab);
         let tip = tab.path.clone().unwrap_or_else(|| t("sim.not_saved_tip").to_string());
-        ui.add(Label::new(RichText::new(name).monospace()).truncate()).on_hover_text(tip);
+        ui.add(Label::new(RichText::new(name)).truncate()).on_hover_text(tip);
         if dirty {
             ui.label("●").on_hover_text(t("sim.dirty_tip"));
         }
         paint_dot(ui, if running { StateColor::Green } else { StateColor::Gray });
         ui.label(if running { t("sim.state_running") } else { t("sim.state_stopped") });
-        if stale && ui.button(t("sim.btn_restart_apply")).on_hover_text(t("sim.restart_tip")).clicked() {
+        if stale
+            && worker_ui::widgets::button(ui, t("sim.btn_restart_apply")).on_hover_text(t("sim.restart_tip")).clicked()
+        {
             actions.push(SimAction::Restart);
         }
         if running {
-            if ui.button(t("sim.btn_stop")).clicked() {
+            if worker_ui::widgets::button(ui, t("sim.btn_stop")).clicked() {
                 actions.push(SimAction::Stop);
             }
         } else {
@@ -200,18 +203,19 @@ fn header(ui: &mut Ui, tab: &mut SimTab, env: &Env, blockers: &[Problem], action
         });
     });
     ui.horizontal_wrapped(|ui| {
-        if ui.button(t("sim.btn_new")).clicked() {
+        if worker_ui::widgets::button(ui, t("sim.btn_new")).clicked() {
             actions.push(SimAction::New);
         }
-        if ui.button(t("sim.btn_open")).clicked() {
+        if worker_ui::widgets::button(ui, t("sim.btn_open")).clicked() {
             actions.push(SimAction::Open);
         }
         let none = env.recent.is_empty();
         ui.add_enabled_ui(!none, |ui| {
             ui.menu_button(icon_text(WIcon::ChevronDown, ICON_SMALL), |ui| {
+                worker_ui::widgets::menu_items(ui);
                 ui.label(RichText::new(t("sim.recent_heading")).weak());
                 for p in env.recent {
-                    let r = ui.button(base_name(p)).on_hover_text(p);
+                    let r = worker_ui::widgets::button(ui, base_name(p)).on_hover_text(p);
                     if r.clicked() {
                         actions.push(SimAction::OpenRecent(p.clone()));
                         ui.close();
@@ -221,14 +225,14 @@ fn header(ui: &mut Ui, tab: &mut SimTab, env: &Env, blockers: &[Problem], action
             .response
             .on_hover_text(t("sim.recent_tip"));
         });
-        if ui.button(t("sim.btn_save")).clicked() {
+        if worker_ui::widgets::button(ui, t("sim.btn_save")).clicked() {
             actions.push(SimAction::Save);
         }
-        if ui.button(t("sim.btn_save_as")).clicked() {
+        if worker_ui::widgets::button(ui, t("sim.btn_save_as")).clicked() {
             actions.push(SimAction::SaveAs);
         }
         let blocked = !blockers.is_empty();
-        let r = ui.add_enabled(!blocked, egui::Button::new(t("sim.btn_export")));
+        let r = ui.add_enabled(!blocked, egui::Button::new(worker_ui::widgets::button_text(ui, t("sim.btn_export"))));
         let r = if blocked {
             r.on_disabled_hover_text(t("sim.problems_tip"))
         } else {
@@ -237,7 +241,7 @@ fn header(ui: &mut Ui, tab: &mut SimTab, env: &Env, blockers: &[Problem], action
         if r.clicked() {
             actions.push(SimAction::Export);
         }
-        ui.checkbox(&mut tab.file.log, t("sim.log")).on_hover_text(t("sim.log_tip"));
+        worker_ui::widgets::checkbox(ui, &mut tab.file.log, t("sim.log")).on_hover_text(t("sim.log_tip"));
         if let Some(first) = blockers.first() {
             let n = blockers.len().to_string();
             let count =

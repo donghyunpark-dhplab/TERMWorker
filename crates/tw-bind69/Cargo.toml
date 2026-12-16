@@ -1,6 +1,6 @@
 [package]
 name = "tw-bind69"
-version = "0.4.0"
+version = "0.5.0"
 description = "TermWorker's Linux helper that opens UDP port 69 for the TFTP server and hands the socket back (the only program that gets cap_net_bind_service)"
 license = "MIT OR Apache-2.0"
 edition = "2021"

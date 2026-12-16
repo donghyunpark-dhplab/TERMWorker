@@ -25,6 +25,8 @@ pub const SIDE_DEFAULT_WIDTH: f32 = 400.0;
 pub const LIST_MIN_HEIGHT: f32 = 96.0;
 /// The height of the controls under the table before one frame has measured them.
 const CONTROLS_GUESS: f32 = 150.0;
+/// The frames table's heading line (a 30 high button), its frame margins and the gaps around it.
+const TABLE_CHROME: f32 = 60.0;
 
 /// What the user asked for in the panel this frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -150,12 +152,15 @@ fn height_to_save(ui: &Ui, rect: Rect, hdlc: &mut HdlcState) -> Option<f32> {
 /// The panel's content. `room`: the height it may use before it scrolls.
 pub fn content(ui: &mut Ui, s: &mut HdlcState, facts: &Facts, room: f32, actions: &mut Vec<HdlcAction>) {
     egui::ScrollArea::vertical().id_salt(("hdlc-scroll", facts.uid)).auto_shrink([false, false]).show(ui, |ui| {
+        let content_top = ui.cursor().top();
         header(ui, s, facts, actions);
         settings_rows(ui, s, facts, actions);
         if !facts.enabled {
             ui.add(egui::Label::new(RichText::new(t("hdlc.off_note")).small().weak()).wrap());
         }
-        let list_h = (room - s.controls_height.max(CONTROLS_GUESS) - 70.0).max(LIST_MIN_HEIGHT);
+        // What is above the table is measured; the table's own heading line, its frame and the gaps are TABLE_CHROME.
+        let head = ui.cursor().top() - content_top;
+        let list_h = (room - head - s.controls_height.max(CONTROLS_GUESS) - TABLE_CHROME).max(LIST_MIN_HEIGHT);
         frames_table(ui, s, facts, list_h);
         let top = ui.cursor().top();
         controls(ui, s, facts, actions);
@@ -169,7 +174,7 @@ fn header(ui: &mut Ui, s: &mut HdlcState, facts: &Facts, actions: &mut Vec<HdlcA
         // A form option is a check box (RULES SEG-5), not a toggle or a switch.
         let tip = if facts.enabled { t("hdlc.on_tip") } else { t("hdlc.off_tip") };
         let mut on = facts.enabled;
-        if ui.checkbox(&mut on, t("hdlc.enable")).on_hover_text(tip).changed() {
+        if worker_ui::widgets::checkbox(ui, &mut on, t("hdlc.enable")).on_hover_text(tip).changed() {
             actions.push(HdlcAction::Enable(on));
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -192,15 +197,13 @@ fn settings_rows(ui: &mut Ui, s: &mut HdlcState, facts: &Facts, actions: &mut Ve
         }
     });
     ui.horizontal_wrapped(|ui| {
-        if ui
-            .checkbox(&mut s.config.address_control, t("hdlc.addr_ctrl"))
+        if worker_ui::widgets::checkbox(ui, &mut s.config.address_control, t("hdlc.addr_ctrl"))
             .on_hover_text(t("hdlc.addr_ctrl_tip"))
             .changed()
         {
             actions.push(HdlcAction::Apply);
         }
-        if ui
-            .checkbox(&mut s.config.escape_control_chars, t("hdlc.escape"))
+        if worker_ui::widgets::checkbox(ui, &mut s.config.escape_control_chars, t("hdlc.escape"))
             .on_hover_text(t("hdlc.escape_tip"))
             .changed()
         {
@@ -226,7 +229,10 @@ fn frames_table(ui: &mut Ui, s: &mut HdlcState, facts: &Facts, list_h: f32) {
         }
         ui.label(head);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if ui.add_enabled(total > 0, egui::Button::new(t("hdlc.btn_clear"))).clicked() {
+            if ui
+                .add_enabled(total > 0, egui::Button::new(worker_ui::widgets::button_text(ui, t("hdlc.btn_clear"))))
+                .clicked()
+            {
                 s.clear();
             }
         });
@@ -270,16 +276,16 @@ fn frame_row(ui: &mut Ui, row: &xfer::HdlcRow, row_h: f32, body_h: f32, error: e
     ui.scope_builder(UiBuilder::new().max_rect(line1), |ui| {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
-            ui.label(RichText::new(xfer::clock(row.time_ms)).monospace());
+            ui.label(crate::theme::data(ui, xfer::clock(row.time_ms)).monospace());
             ui.label(RichText::new(if row.received { "RX" } else { "TX" }).strong());
-            ui.label(format!("{} B", row.len));
+            ui.label(crate::theme::data(ui, format!("{} B", row.len)));
             if !row.fcs_ok {
                 ui.label(RichText::new(t("hdlc.fcs_error")).color(error));
             }
         });
     });
     ui.scope_builder(UiBuilder::new().max_rect(line2), |ui| {
-        ui.add(egui::Label::new(RichText::new(xfer::hex(&row.payload, LIST_BYTES)).monospace()).truncate());
+        ui.add(egui::Label::new(crate::theme::data(ui, xfer::hex(&row.payload, LIST_BYTES)).monospace()).truncate());
     });
     ui.scope_builder(UiBuilder::new().max_rect(line3), |ui| {
         ui.add(egui::Label::new(RichText::new(xfer::ascii(&row.payload, LIST_BYTES)).monospace().weak()).truncate());
@@ -330,7 +336,7 @@ fn send_row(ui: &mut Ui, s: &mut HdlcState, facts: &Facts, actions: &mut Vec<Hdl
         };
         let input_id = ("hdlc-input", facts.uid);
         let resp = ui
-            .allocate_ui(egui::vec2(input_w, ui.spacing().interact_size.y), |ui| {
+            .allocate_ui(egui::vec2(input_w, worker_ui::theme::FIELD_HEIGHT), |ui| {
                 ui.push_id(input_id, |ui| text_input(ui, &mut s.input, hint, s.error.is_some())).inner
             })
             .inner;
@@ -358,7 +364,10 @@ fn file_rows(ui: &mut Ui, s: &mut HdlcState, facts: &Facts, actions: &mut Vec<Hd
         ui.label(t("hdlc.gap")).on_hover_text(t("hdlc.gap_tip"));
         ui.add(egui::DragValue::new(&mut s.gap_ms).range(0..=10_000).speed(1));
         ui.label("ms");
-        let r = ui.add_enabled(blocked.is_none(), egui::Button::new(t("hdlc.btn_send_file")));
+        let r = ui.add_enabled(
+            blocked.is_none(),
+            egui::Button::new(worker_ui::widgets::button_text(ui, t("hdlc.btn_send_file"))),
+        );
         let r = match blocked {
             Some(why) => r.on_disabled_hover_text(why),
             None => r,
@@ -380,7 +389,7 @@ fn file_rows(ui: &mut Ui, s: &mut HdlcState, facts: &Facts, actions: &mut Vec<Hd
             ui.label(RichText::new(xfer::frames_text(st.frames as usize)).monospace());
             ui.label(RichText::new(crate::i18n::duration(st.elapsed_ms)).monospace());
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.button(t("common.btn_cancel")).clicked() {
+                if worker_ui::widgets::button(ui, t("common.btn_cancel")).clicked() {
                     actions.push(HdlcAction::CancelSend);
                 }
             });
@@ -389,7 +398,7 @@ fn file_rows(ui: &mut Ui, s: &mut HdlcState, facts: &Facts, actions: &mut Vec<Hd
     ui.horizontal_wrapped(|ui| {
         let recording = facts.recording.is_some();
         let label = t(if recording { "hdlc.btn_stop_record" } else { "hdlc.btn_record" });
-        let r = ui.add_enabled(facts.enabled, egui::Button::new(label));
+        let r = ui.add_enabled(facts.enabled, egui::Button::new(worker_ui::widgets::button_text(ui, label)));
         let r = if facts.enabled { r } else { r.on_disabled_hover_text(t("hdlc.blocked_off")) };
         if r.clicked() {
             actions.push(HdlcAction::ToggleRecord);

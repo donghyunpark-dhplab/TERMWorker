@@ -18,7 +18,7 @@ use super::*;
 use crate::i18n::{self, Lang};
 use crate::testkit::{self, button, has_text};
 
-const WINDOW: Vec2 = vec2(1200.0, 900.0);
+const WINDOW: Vec2 = vec2(1200.0, 1100.0);
 
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
@@ -530,7 +530,17 @@ fn a_successful_run_shows_the_file_every_step_the_exit_codes_and_each_stream_apa
         assert!(!button(&h.out, i18n::t("upload.btn_run_again")).unwrap().1, "{lang:?}");
         h.click(i18n::t("upload.btn_run_again"));
         assert_eq!(h.app.upload.presses, vec![uid], "{lang:?}: Run again does what the button does");
-        h.click(i18n::t("common.btn_close"));
+        // The window's own [Close] is the lowest button of that name (the tab strip has a close button of the
+        // same name in Korean).
+        let close = testkit::nodes(&h.out)
+            .into_iter()
+            .filter(|(r, l, _, d)| {
+                *r == egui::accesskit::Role::Button && !d && l.as_deref() == Some(i18n::t("common.btn_close"))
+            })
+            .map(|n| n.2.center())
+            .max_by(|a, b| a.y.total_cmp(&b.y))
+            .expect("Close");
+        h.click_at(close);
         assert!(h.app.upload.runs.is_empty(), "{lang:?}");
         assert!(!h.has(&title), "{lang:?}: the window is gone");
     }
@@ -744,5 +754,30 @@ fn a_result_window_is_drawn_only_while_its_tab_is_active_and_comes_back_with_it(
         // A's window was hidden, not lost.
         go(&mut h, a);
         assert!(shows(&h, "Alpha"), "{lang:?}: back with its tab");
+    }
+}
+
+/// The progress window floats: no scrim, nothing behind it is blocked, and the terminal keeps the keyboard while it
+/// is open (a run goes on while the user looks at the shell).
+#[test]
+fn the_progress_window_leaves_the_terminal_the_keyboard_and_blocks_nothing() {
+    for lang in [Lang::En, Lang::Ko] {
+        let _l = i18n::test_lang(lang);
+        let mut h = H::new(config(), false);
+        let uid = h.open_ssh(true);
+        h.app.register_run(uid, config(), "Alpha".into(), None);
+        h.settle();
+        assert!(h.has(&i18n::tf("upload.title", &[("tab", "Alpha")])), "{lang:?}: the window is open");
+        assert!(!h.app.modal_open(), "{lang:?}: the window is not a modal");
+        assert!(!worker_ui::card::is_open(&h.ctx), "{lang:?}: no card, so no scrim");
+        let focused = h.ctx.memory(|m| m.focused());
+        assert!(focused.is_some(), "{lang:?}: the terminal has the keyboard");
+        // The button behind the window still works, and the focus stays where it was.
+        let (_, disabled) = button(&h.out, crate::text::TFTP).expect("the TFTP button");
+        assert!(!disabled, "{lang:?}");
+        for _ in 0..5 {
+            h.run(Vec::new());
+        }
+        assert_eq!(h.ctx.memory(|m| m.focused()), focused, "{lang:?}: the window did not take the focus");
     }
 }

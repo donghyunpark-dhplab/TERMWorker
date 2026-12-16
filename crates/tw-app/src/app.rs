@@ -608,7 +608,17 @@ impl App {
             self.last = FrameInfo::default();
         }
 
-        let status_resp = egui::Panel::bottom("status_bar").show(ui, |ui| {
+        // While a dialog or question is open the screen behind it takes no clicks and no focus (SRF-2).
+        // Each panel disables its own content: a root `Ui` disabled before the panels would draw the
+        // panel fills half transparent, and the window behind the scrim far darker than SRF-2.
+        let modal = self.modal_open() || crate::about::is_open(&ctx);
+        let block = move |ui: &mut Ui| {
+            if modal {
+                ui.disable();
+            }
+        };
+        let status_resp = egui::Panel::bottom("status_bar").frame(worker_ui::theme::bar_frame(&ctx)).show(ui, |ui| {
+            block(ui);
             let tftp = TftpState {
                 open: self.tftp.open,
                 running: self.tftp.running(),
@@ -629,12 +639,7 @@ impl App {
             }
         });
         let status_h = status_resp.response.rect.height();
-        self.script_panel(ui);
-
-        // While a dialog or question is open, the screen behind it takes no clicks and no focus.
-        if self.modal_open() {
-            ui.disable();
-        }
+        self.script_panel(ui, modal);
 
         if self.sidebar_open {
             let panel = SidePanel::default();
@@ -643,6 +648,7 @@ impl App {
                 .size_range(panel.min_width..=panel.max_width)
                 .default_size(panel.default_width)
                 .show(ui, |ui| {
+                    block(ui);
                     for a in sidebar::show(ui, &self.store, &mut self.sidebar) {
                         if a == SidebarAction::About {
                             crate::about::open(ui.ctx());
@@ -652,7 +658,10 @@ impl App {
                 });
         }
 
-        egui::CentralPanel::default().show(ui, |ui| self.central(ui));
+        egui::CentralPanel::default().show(ui, |ui| {
+            block(ui);
+            self.central(ui);
+        });
 
         self.dialogs(&ctx);
         crate::about::show(&ctx);
@@ -669,6 +678,7 @@ impl App {
         for folder in out.open_folder {
             util::open_folder(&folder);
         }
+        worker_ui::focus::paint_ring(&ctx);
     }
 
     fn central(&mut self, ui: &mut Ui) {

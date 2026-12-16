@@ -64,7 +64,7 @@ fn head(ui: &mut Ui, m: &mut TftpModel) {
         paint_dot(ui, dot);
         ui.label(state);
         if m.running() {
-            if ui.button(t("tftp.btn_stop")).clicked() {
+            if worker_ui::widgets::button(ui, t("tftp.btn_stop")).clicked() {
                 m.stop();
             }
         } else {
@@ -78,7 +78,8 @@ fn head(ui: &mut Ui, m: &mut TftpModel) {
                 m.set_open(false);
             }
             let any_finished = m.transfers.iter().any(|x| x.state != TransferState::Running);
-            let r = ui.add_enabled(any_finished, egui::Button::new(t("tftp.btn_clear")));
+            let r = ui
+                .add_enabled(any_finished, egui::Button::new(worker_ui::widgets::button_text(ui, t("tftp.btn_clear"))));
             let r = if any_finished { r } else { r.on_disabled_hover_text(t("tftp.clear_blocked")) };
             if r.clicked() {
                 m.clear_finished();
@@ -96,7 +97,7 @@ fn settings(ui: &mut Ui, m: &mut TftpModel, env: &PanelEnv, out: &mut Vec<Outwar
     ui.horizontal(|ui| {
         ui.label(t("tftp.folder"));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if ui.button(t("tftp.btn_change")).clicked() {
+            if worker_ui::widgets::button(ui, t("tftp.btn_change")).clicked() {
                 m.choose_folder();
             }
             let shown = m.status.config.as_ref().map_or(m.folder.as_str(), |c| c.folder.as_str());
@@ -109,7 +110,14 @@ fn settings(ui: &mut Ui, m: &mut TftpModel, env: &PanelEnv, out: &mut Vec<Outwar
         ui.label(t("tftp.port"));
         let mut text = m.port_text.clone();
         let bad = m.port().is_none();
-        let r = ui.add_enabled(!running, egui::TextEdit::singleline(&mut text).desired_width(64.0).char_limit(5));
+        let r = ui.add_enabled(
+            !running,
+            worker_ui::widgets::text_edit(
+                ui,
+                egui::TextEdit::singleline(&mut text).desired_width(64.0).char_limit(5),
+                bad,
+            ),
+        );
         if r.changed() {
             m.set_port_text(text.chars().filter(char::is_ascii_digit).collect());
         }
@@ -130,14 +138,14 @@ fn settings(ui: &mut Ui, m: &mut TftpModel, env: &PanelEnv, out: &mut Vec<Outwar
     // Addresses.
     ui.horizontal(|ui| {
         ui.label(RichText::new(t("tftp.addresses")).strong());
-        if ui.button(t("tftp.btn_adapters")).clicked() {
+        if worker_ui::widgets::button(ui, t("tftp.btn_adapters")).clicked() {
             out.push(Outward::Adapters(None));
         }
     });
     let lost = m.lost_addresses();
     if !lost.is_empty() {
         notice_band(ui, NoticeKind::Warning, &tf("tftp.lost", &[("addresses", &lost.join(", "))]), |ui| {
-            if ui.button(t("tftp.btn_fixed")).clicked() {
+            if worker_ui::widgets::button(ui, t("tftp.btn_fixed")).clicked() {
                 out.push(Outward::Adapters(None));
             }
         });
@@ -150,7 +158,7 @@ fn settings(ui: &mut Ui, m: &mut TftpModel, env: &PanelEnv, out: &mut Vec<Outwar
             } else {
                 method_label(&x.before.method)
             };
-            if ui.button(tf("tftp.btn_back", &[("what", &what)])).clicked() {
+            if worker_ui::widgets::button(ui, tf("tftp.btn_back", &[("what", &what)])).clicked() {
                 out.push(Outward::Adapters(Some(x.ip.clone())));
             }
         });
@@ -172,7 +180,7 @@ fn settings(ui: &mut Ui, m: &mut TftpModel, env: &PanelEnv, out: &mut Vec<Outwar
 
 fn address_row(ui: &mut Ui, m: &mut TftpModel, env: &PanelEnv, a: &LocalAddress, out: &mut Vec<Outward>) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new(&a.ip).monospace());
+        ui.label(crate::theme::data(ui, &a.ip).monospace());
         let name = if a.link_local { format!("{} · {}", a.name, t("tftp.no_dhcp")) } else { a.name.clone() };
         ui.add(egui::Label::new(RichText::new(name).weak()).truncate()).on_hover_text(&a.name);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -182,14 +190,14 @@ fn address_row(ui: &mut Ui, m: &mut TftpModel, env: &PanelEnv, a: &LocalAddress,
                 Some((_, false)) => (type_label(a), t("status.not_connected").to_string(), false),
                 None => (type_label(a), t("tftp.type_no_tab").to_string(), false),
             };
-            let r = ui.add_enabled(enabled, egui::Button::new(label));
+            let r = ui.add_enabled(enabled, egui::Button::new(worker_ui::widgets::button_text(ui, label)));
             let r = if enabled { r.on_hover_text(tip) } else { r.on_disabled_hover_text(tip) };
             if r.clicked() {
                 out.push(Outward::Type(cmd));
             }
             let copied = m.is_copied(&a.ip);
             let label = if copied { t("tftp.copied") } else { t("tftp.btn_copy") };
-            if ui.button(label).on_hover_text(tf("tftp.copy_tip", &[("text", &a.ip)])).clicked() {
+            if worker_ui::widgets::button(ui, label).on_hover_text(tf("tftp.copy_tip", &[("text", &a.ip)])).clicked() {
                 let ctx = ui.ctx().clone();
                 m.copy(&ctx, &a.ip);
             }
@@ -220,7 +228,7 @@ fn lists(ui: &mut Ui, m: &mut TftpModel) {
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         ui.label(RichText::new(t("tftp.files")).strong());
-        if ui.button(t("tftp.btn_refresh")).clicked() {
+        if worker_ui::widgets::button(ui, t("tftp.btn_refresh")).clicked() {
             m.load_files();
         }
     });
@@ -232,7 +240,7 @@ fn lists(ui: &mut Ui, m: &mut TftpModel) {
             let copied = m.is_copied(&f.name);
             let text = if copied { t("tftp.copied").to_string() } else { f.name.clone() };
             let r = ui
-                .add(egui::Button::new(RichText::new(text).monospace()).frame(false))
+                .add(egui::Button::new(crate::theme::data(ui, text).monospace()).frame(false))
                 .on_hover_text(t("tftp.file_tip"));
             if r.clicked() {
                 let ctx = ui.ctx().clone();
@@ -246,9 +254,9 @@ fn lists(ui: &mut Ui, m: &mut TftpModel) {
 fn transfer_row(ui: &mut Ui, x: &TransferInfo) {
     let r = ui.horizontal(|ui| {
         ui.label(RichText::new(clock(x.started)).monospace().weak());
-        ui.label(RichText::new(&x.peer).monospace());
-        ui.label(if x.upload { text::TO_PC } else { t("tftp.to_board") });
-        ui.label(RichText::new(&x.file).monospace());
+        ui.label(crate::theme::data(ui, &x.peer).monospace());
+        ui.label(crate::theme::data(ui, if x.upload { text::TO_PC } else { t("tftp.to_board") }));
+        ui.label(crate::theme::data(ui, &x.file).monospace());
         if x.state == TransferState::Running {
             if let Some(size) = x.size.filter(|s| *s > 0) {
                 ui.add(
@@ -262,7 +270,7 @@ fn transfer_row(ui: &mut Ui, x: &TransferInfo) {
         if let (Some(size), TransferState::Running) = (x.size, x.state) {
             amount = format!("{amount} / {}", format_bytes(size));
         }
-        ui.label(RichText::new(amount).monospace());
+        ui.label(crate::theme::data(ui, amount).monospace());
         ui.label(RichText::new(rate(x)).monospace().weak());
         let (dot, text) = match x.state {
             TransferState::Done => (StateColor::Gray, t("tftp.result_finished").to_string()),
@@ -273,7 +281,7 @@ fn transfer_row(ui: &mut Ui, x: &TransferInfo) {
             TransferState::Running => (StateColor::Green, "…".to_string()),
         };
         paint_dot(ui, dot);
-        ui.label(text);
+        ui.label(crate::theme::data(ui, text));
     });
     if let Some(e) = &x.error {
         r.response.on_hover_text(crate::i18n::msg(e));

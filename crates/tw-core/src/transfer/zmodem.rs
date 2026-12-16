@@ -500,7 +500,7 @@ fn file_crc32(file: &mut File, path: &Path) -> Result<u32> {
 
 fn send_file(
     z: &mut Z,
-    path: &PathBuf,
+    path: &Path,
     files_left: usize,
     bytes_left: u64,
     rx_window: usize,
@@ -510,7 +510,7 @@ fn send_file(
     let meta = file.metadata().map_err(|e| file_err(path, e))?;
     let size = meta.len();
     let name = send_name(path);
-    report(Report::File { name: name.clone(), path: path.clone(), size: Some(size) });
+    report(Report::File { name: name.clone(), path: path.to_path_buf(), size: Some(size) });
 
     let mtime = mtime_secs(&meta);
     let mut info = format!("{name}\0{size} {mtime:o} 100644 0 {files_left} {bytes_left}").into_bytes();

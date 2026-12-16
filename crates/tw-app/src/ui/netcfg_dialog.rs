@@ -30,7 +30,7 @@ pub fn show(ctx: &Context, d: &mut NetcfgDialog) {
     let busy = d.busy.clone();
     let editing = d.editing.clone();
     let modal = d.confirm.is_some();
-    Dialog::new("netcfg-dialog", t("netcfg.title"), WIDTH).show_plain(ctx, &mut open, |ui| {
+    Dialog::new("netcfg-dialog", t("netcfg.title"), WIDTH).show_plain(ctx, &mut open, t("common.btn_close"), |ui| {
         ui.add_enabled_ui(!modal, |ui| {
             let intro = if cfg!(windows) { t("netcfg.intro_windows") } else { t("netcfg.intro_linux") };
             ui.add(egui::Label::new(RichText::new(intro).weak()).wrap());
@@ -116,14 +116,23 @@ fn adapter_card(
         static_form(ui, d, a, acts);
     } else {
         ui.horizontal(|ui| {
-            if ui.add_enabled(idle, egui::Button::new(t("netcfg.btn_static"))).clicked() {
+            if ui
+                .add_enabled(idle, egui::Button::new(worker_ui::widgets::button_text(ui, t("netcfg.btn_static"))))
+                .clicked()
+            {
                 acts.push(Act::Edit(a.id.clone()));
             }
             let mut on = d.board_link(&a.id);
-            if ui.checkbox(&mut on, t("netcfg.board_link")).on_hover_text(t("netcfg.board_link_tip")).changed() {
+            if worker_ui::widgets::checkbox(ui, &mut on, t("netcfg.board_link"))
+                .on_hover_text(t("netcfg.board_link_tip"))
+                .changed()
+            {
                 d.no_route.insert(a.id.clone(), on);
             }
-            if ui.add_enabled(idle, egui::Button::new(t("netcfg.btn_dhcp"))).clicked() {
+            if ui
+                .add_enabled(idle, egui::Button::new(worker_ui::widgets::button_text(ui, t("netcfg.btn_dhcp"))))
+                .clicked()
+            {
                 acts.push(Act::Dhcp(a.id.clone()));
             }
             if let Some(m) = mine.filter(|m| m.before.method != "dhcp") {
@@ -132,7 +141,16 @@ fn adapter_card(
                 } else {
                     method_label(&m.before.method)
                 };
-                if ui.add_enabled(idle, egui::Button::new(tf("netcfg.btn_restore", &[("what", &what)]))).clicked() {
+                if ui
+                    .add_enabled(
+                        idle,
+                        egui::Button::new(worker_ui::widgets::button_text(
+                            ui,
+                            tf("netcfg.btn_restore", &[("what", &what)]),
+                        )),
+                    )
+                    .clicked()
+                {
                     acts.push(Act::Restore(a.id.clone()));
                 }
             }
@@ -173,6 +191,7 @@ fn static_form(ui: &mut Ui, d: &mut NetcfgDialog, a: &Adapter, acts: &mut Vec<Ac
                     .find(|p| p.0 == f.prefix)
                     .map_or_else(|| format!("/{}", f.prefix), |p| p.1.to_string());
                 egui::ComboBox::from_id_salt("prefix").selected_text(current).show_ui(ui, |ui| {
+                    worker_ui::widgets::menu_items(ui);
                     for (p, label) in PREFIXES {
                         ui.selectable_value(&mut f.prefix, p, label);
                     }
@@ -203,7 +222,7 @@ fn static_form(ui: &mut Ui, d: &mut NetcfgDialog, a: &Adapter, acts: &mut Vec<Ac
             if primary_button(ui, blocked, t("netcfg.btn_apply")).clicked() {
                 acts.push(Act::Apply(a.id.clone()));
             }
-            if ui.button(t("common.btn_cancel")).clicked() {
+            if worker_ui::widgets::button(ui, t("common.btn_cancel")).clicked() {
                 acts.push(Act::CancelEdit);
             }
         });

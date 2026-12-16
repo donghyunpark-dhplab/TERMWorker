@@ -243,6 +243,9 @@ fn xmodem_ymodem_and_zmodem_send_to_a_partner_and_the_terminal_says_so() {
         assert!(h.tab().transfer_active(), "{label}");
         assert!(h.has(label) && h.has("Sending"), "{label}: {:?}", testkit::texts(&h.out));
         assert!(button(&h.out, "Cancel").is_some(), "{label}");
+        // Until the core reports the start the tab holds the keys by its pending request; after it, the
+        // session state does. Wait for the report so the state is the one asked here.
+        h.wait("the start of the transfer", |app: &App| app.tabs[0].state.transfer_running());
         assert_eq!(h.tab().state.on_input("x", false), Input::Ignore, "{label}: keys are held during a transfer");
         assert!(!h.tab().can_transfer());
         go.send(()).unwrap();

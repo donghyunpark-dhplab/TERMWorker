@@ -464,7 +464,8 @@ fn the_static_form_sizes_the_dialog_to_its_content_not_the_screen() {
             .collect();
         assert!(tall.is_empty(), "{lang:?}: the dialog is as tall as the screen: {tall:?}");
         let (at, _) = button(&t.out, i18n::t("netcfg.btn_apply")).expect("apply");
-        assert!(at.y < WINDOW.y * 0.8, "{lang:?}: apply at {at:?}");
+        // 0.9: the card is taller than the 0.4.0 window was (padding 16, 34 high fields, 30 high buttons).
+        assert!(at.y < WINDOW.y * 0.9, "{lang:?}: apply at {at:?}");
     }
 }
 

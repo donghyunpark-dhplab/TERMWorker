@@ -79,18 +79,22 @@ impl MenuState {
 
 /// The width of the button in the bar.
 pub fn button_width(ui: &Ui, m: &MenuState) -> f32 {
-    text_width(ui, &m.chip, TextStyle::Body) + 2.0 * ui.spacing().button_padding.x + 12.0
+    text_width(ui, &m.chip, TextStyle::Button) + 2.0 * ui.spacing().button_padding.x + 12.0
 }
 
 /// The Script button with its menu.
 pub fn menu(ui: &mut Ui, m: &MenuState, actions: &mut Vec<StatusAction>) {
-    let label =
-        if m.running { RichText::new(&m.chip).color(state_color(StateColor::Green)) } else { RichText::new(&m.chip) };
+    let label = if m.running {
+        worker_ui::widgets::button_text(ui, &m.chip).color(state_color(StateColor::Green))
+    } else {
+        worker_ui::widgets::button_text(ui, &m.chip)
+    };
     ui.menu_button(label, |ui| menu_body(ui, m, actions)).response.on_hover_text(&m.tip);
 }
 
 /// The entries of the Script menu (also a submenu of More when the bar is narrow).
 pub fn menu_body(ui: &mut Ui, m: &MenuState, actions: &mut Vec<StatusAction>) {
+    worker_ui::widgets::menu_items(ui);
     {
         let hint = match &m.tab_title {
             Some(tab) => tf("script.run_hint_tab", &[("tab", tab)]),
@@ -114,8 +118,8 @@ pub fn menu_body(ui: &mut Ui, m: &MenuState, actions: &mut Vec<StatusAction>) {
                 let mut forget = false;
                 ui.horizontal(|ui| {
                     // The file on the left like the Run line, the forget button after it.
-                    let room = (full - ICON_SMALL - 2.0 * ui.spacing().button_padding.x - ui.spacing().item_spacing.x)
-                        .max(0.0);
+                    let room =
+                        (full - crate::util::icon_button_side(ui, ICON_SMALL) - ui.spacing().item_spacing.x).max(0.0);
                     let r = item(ui, &shown_name(path), &hint, Some(path), room);
                     if r.clicked() {
                         actions.push(StatusAction::Script(ScriptAction::Run(path.clone())));
@@ -132,14 +136,16 @@ pub fn menu_body(ui: &mut Ui, m: &MenuState, actions: &mut Vec<StatusAction>) {
             ui.separator();
             ui.label(RichText::new(t("script.running")).small().weak());
             for (run, name) in &m.runs {
-                if ui.button(tf("script.stop_item", &[("name", name)])).clicked() {
+                if worker_ui::widgets::button(ui, tf("script.stop_item", &[("name", name)])).clicked() {
                     actions.push(StatusAction::Script(ScriptAction::Stop(*run)));
                     ui.close();
                 }
             }
         }
         ui.separator();
-        if ui.button(t(if m.panel_open { "script.hide_output" } else { "script.show_output" })).clicked() {
+        if worker_ui::widgets::button(ui, t(if m.panel_open { "script.hide_output" } else { "script.show_output" }))
+            .clicked()
+        {
             actions.push(StatusAction::Script(ScriptAction::TogglePanel));
             ui.close();
         }
@@ -156,7 +162,7 @@ pub fn menu_width(ui: &Ui, m: &MenuState, run_hint: &str) -> f32 {
     let name = |s: &str| text_width(ui, s, TextStyle::Button) + pad;
     let small = |s: &str| text_width(ui, s, TextStyle::Small) + pad;
     let mut w = name(t("script.menu_run")).max(small(run_hint));
-    let forget = ICON_SMALL + pad + ui.spacing().item_spacing.x;
+    let forget = crate::util::icon_button_side(ui, ICON_SMALL) + ui.spacing().item_spacing.x;
     for path in &m.recent {
         w = w.max(name(&shown_name(path)).max(small(&short_path(path, PATH_CHARS))) + forget);
     }
@@ -210,7 +216,7 @@ pub struct DockOut {
 
 /// Draws the output panel above the status bar when it is open. Call it before the panels that fill the
 /// rest of the window.
-pub fn dock(ui: &mut Ui, host: &mut ScriptHost, saved_height: Option<f32>) -> DockOut {
+pub fn dock(ui: &mut Ui, host: &mut ScriptHost, saved_height: Option<f32>, blocked: bool) -> DockOut {
     let mut out = DockOut { actions: Vec::new(), rect: Rect::NOTHING, save_height: None };
     if !host.panel_open {
         return out;
@@ -222,7 +228,12 @@ pub fn dock(ui: &mut Ui, host: &mut ScriptHost, saved_height: Option<f32>) -> Do
         .resizable(true)
         .size_range(OUTPUT_MIN..=max)
         .default_size(default)
-        .show(ui, |ui| content(ui, host, &mut out.actions));
+        .show(ui, |ui| {
+            if blocked {
+                ui.disable();
+            }
+            content(ui, host, &mut out.actions)
+        });
     out.rect = shown.response.rect;
     out.save_height = height_to_save(ui, out.rect, host);
     out
@@ -267,7 +278,7 @@ fn content(ui: &mut Ui, host: &ScriptHost, actions: &mut Vec<ScriptAction>) {
                 ui.label(RichText::new(format!("\u{b7} {status}")).weak());
             }
             // The same word as the TFTP panel's button (one key for one button text).
-            if ui.small_button(t("tftp.btn_stop")).clicked() {
+            if worker_ui::widgets::button(ui, t("tftp.btn_stop")).clicked() {
                 actions.push(ScriptAction::Stop(r.run));
             }
         }
@@ -275,7 +286,13 @@ fn content(ui: &mut Ui, host: &ScriptHost, actions: &mut Vec<ScriptAction>) {
             if icon_only_button(ui, WIcon::X, ICON_SMALL, t("script.hide_tip")).clicked() {
                 actions.push(ScriptAction::TogglePanel);
             }
-            if ui.add_enabled(!host.output.is_empty(), egui::Button::new(t("hdlc.btn_clear"))).clicked() {
+            if ui
+                .add_enabled(
+                    !host.output.is_empty(),
+                    egui::Button::new(worker_ui::widgets::button_text(ui, t("hdlc.btn_clear"))),
+                )
+                .clicked()
+            {
                 actions.push(ScriptAction::Clear);
             }
         });

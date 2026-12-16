@@ -11,7 +11,7 @@ use tw_model::profiles::{
 use worker_ui::dialog::{right_row, Answer, Dialog, DialogButtons};
 use worker_ui::fold::Fold;
 use worker_ui::icons::{icon_text, Icon as WIcon, ICON_SMALL};
-use worker_ui::widgets::{icon_only_button, primary_button, segmented, text_input, Choice, FormGrid};
+use worker_ui::widgets::{icon_only_button, segmented, text_input, Choice, FormGrid};
 
 use crate::i18n::t;
 use crate::icons::{kind_icon, Icon};
@@ -297,27 +297,25 @@ impl SessionDialog {
         let mut open = self.open;
         let dialog = Dialog::new("session-dialog", title, WIDTH);
         if self.is_edit() {
-            // [Cancel] [Save] [Save and connect]: three buttons, so the dialog draws its own bottom row.
-            let mut pick = None;
-            let mut cancelled = false;
-            let shown = dialog.show_plain_with_header(ctx, &mut open, |ui, body| {
+            // The card's bottom row holds two buttons: [Cancel] [Save and connect]. [Save] sits at the right
+            // under the body, above that row.
+            let mut save_only = false;
+            let buttons = DialogButtons::new(t("session.btn_save_connect"), t("common.btn_cancel")).blocked(blocked);
+            let shown = dialog.show_with_header(ctx, &mut open, &buttons, |ui, body| {
                 self.kind_row(ui);
                 body.show(ui, |ui| self.form(ui, rescan, browse));
                 ui.add_space(8.0);
                 right_row(ui, |ui| {
-                    if primary_button(ui, blocked, t("session.btn_save_connect")).clicked() {
-                        pick = Some(true);
-                    }
-                    let save = ui.add_enabled(blocked.is_none(), egui::Button::new(t("session.btn_save")));
+                    let save = ui.add_enabled(
+                        blocked.is_none(),
+                        egui::Button::new(worker_ui::widgets::button_text(ui, t("session.btn_save"))),
+                    );
                     let save = match blocked {
                         Some(why) => save.on_disabled_hover_text(why),
                         None => save,
                     };
                     if save.clicked() {
-                        pick = Some(false);
-                    }
-                    if ui.button(t("common.btn_cancel")).clicked() {
-                        cancelled = true;
+                        save_only = true;
                     }
                 });
             });
@@ -327,10 +325,11 @@ impl SessionDialog {
             {
                 self.last = (shown.window, shown.scrolls);
             }
-            match pick {
-                _ if shown.closed || cancelled => Some(Outcome::Cancel),
-                Some(connect) if error.is_none() => Some(self.outcome(connect)),
-                _ => None,
+            match shown.answer {
+                Some(Answer::Primary) if error.is_none() => Some(self.outcome(true)),
+                Some(_) => Some(Outcome::Cancel),
+                None if save_only && error.is_none() => Some(self.outcome(false)),
+                None => None,
             }
         } else {
             let buttons = DialogButtons::new(t("session.btn_connect"), t("common.btn_cancel")).blocked(blocked);
@@ -421,7 +420,7 @@ impl SessionDialog {
         }
         if !self.is_edit() {
             ui.add_space(6.0);
-            ui.checkbox(&mut self.save, t("session.save_to_sessions"));
+            worker_ui::widgets::checkbox(ui, &mut self.save, t("session.save_to_sessions"));
         }
     }
 
@@ -430,14 +429,19 @@ impl SessionDialog {
         let Connection::Serial(c) = &mut self.drafts[0] else { return };
         grid.row(ui, t("session.port"), None, None, |ui| {
             let button_w = 2.0 * (ICON_SMALL + 2.0 * ui.spacing().button_padding.x + ui.spacing().item_spacing.x);
-            let edit = TextEdit::singleline(&mut c.port)
-                .hint_text(t("session.port_hint"))
-                .desired_width(ui.available_width() - button_w);
+            let edit = worker_ui::widgets::text_edit(
+                ui,
+                TextEdit::singleline(&mut c.port)
+                    .hint_text(t("session.port_hint"))
+                    .desired_width(ui.available_width() - button_w),
+                false,
+            );
             let r = ui.add(edit);
             if focus {
                 r.request_focus();
             }
             ui.menu_button(icon_text(WIcon::ChevronDown, ICON_SMALL), |ui| {
+                worker_ui::widgets::menu_items(ui);
                 if ports.is_empty() {
                     ui.label(t("session.no_ports"));
                 }
@@ -466,12 +470,17 @@ impl SessionDialog {
         let baud_text = &mut self.baud_text;
         grid.row(ui, t("session.baud"), None, None, |ui| {
             let button_w = ICON_SMALL + 2.0 * ui.spacing().button_padding.x + ui.spacing().item_spacing.x;
-            let r = ui.add(TextEdit::singleline(baud_text).desired_width(ui.available_width() - button_w));
+            let r = ui.add(worker_ui::widgets::text_edit(
+                ui,
+                TextEdit::singleline(baud_text).desired_width(ui.available_width() - button_w),
+                false,
+            ));
             if r.changed() {
                 *baud_text = digits(baud_text);
                 c.baud_rate = baud_text.parse().unwrap_or(0);
             }
             ui.menu_button(icon_text(WIcon::ChevronDown, ICON_SMALL), |ui| {
+                worker_ui::widgets::menu_items(ui);
                 for b in BAUD_RATES {
                     if ui.add(egui::Button::selectable(c.baud_rate == b, b.to_string())).clicked() {
                         c.baud_rate = b;
@@ -514,14 +523,17 @@ impl SessionDialog {
         // The check boxes under the input column (FRM-1).
         let hardware = c.flow_control == FlowControl::Hardware;
         grid.below(ui, |ui| {
-            ui.checkbox(&mut c.auto_reconnect, t("session.auto_reconnect"))
+            worker_ui::widgets::checkbox(ui, &mut c.auto_reconnect, t("session.auto_reconnect"))
                 .on_hover_text(t("session.auto_reconnect_tip"));
-            ui.checkbox(&mut c.dtr, t("session.dtr_on_open"));
-            ui.add_enabled_ui(!hardware, |ui| {
-                ui.checkbox(&mut c.rts, t("session.rts_on_open"));
-            })
-            .response
-            .on_disabled_hover_text(t("session.rts_hw_tip"));
+            // DTR and RTS on one line: the Serial dialog has to fit the default window without a scroll bar (WIN-1).
+            ui.horizontal(|ui| {
+                worker_ui::widgets::checkbox(ui, &mut c.dtr, t("session.dtr_on_open"));
+                ui.add_enabled_ui(!hardware, |ui| {
+                    worker_ui::widgets::checkbox(ui, &mut c.rts, t("session.rts_on_open"));
+                })
+                .response
+                .on_disabled_hover_text(t("session.rts_hw_tip"));
+            });
         });
     }
 
@@ -559,12 +571,14 @@ impl SessionDialog {
         match c.auth {
             SshAuth::Password => {
                 grid.row(ui, t("session.password"), None, None, |ui| {
-                    ui.add(
+                    ui.add(worker_ui::widgets::text_edit(
+                        ui,
                         TextEdit::singleline(secret)
                             .password(true)
                             .hint_text(t("session.password_hint"))
                             .desired_width(ui.available_width()),
-                    );
+                        false,
+                    ));
                 });
             }
             SshAuth::PublicKey => {
@@ -575,28 +589,35 @@ impl SessionDialog {
                     } else {
                         0.0
                     };
-                    let edit = TextEdit::singleline(&mut key)
-                        .font(egui::TextStyle::Monospace)
-                        .desired_width(ui.available_width() - browse_w);
+                    let edit = worker_ui::widgets::text_edit(
+                        ui,
+                        TextEdit::singleline(&mut key)
+                            .font(egui::TextStyle::Monospace)
+                            .desired_width(ui.available_width() - browse_w),
+                        false,
+                    );
                     ui.add(edit);
-                    if crate::files::SUPPORTED && ui.button(t("session.btn_browse")).clicked() {
+                    if crate::files::SUPPORTED && worker_ui::widgets::button(ui, t("session.btn_browse")).clicked() {
                         *browse = true;
                     }
                 });
                 c.key_path = Some(key);
                 grid.row(ui, t("session.passphrase"), None, None, |ui| {
-                    ui.add(
+                    ui.add(worker_ui::widgets::text_edit(
+                        ui,
                         TextEdit::singleline(secret)
                             .password(true)
                             .hint_text(t("session.passphrase_hint"))
                             .desired_width(ui.available_width()),
-                    );
+                        false,
+                    ));
                 });
             }
         }
         grid.hint(ui, t("session.secret_note"));
         grid.below(ui, |ui| {
-            ui.checkbox(&mut c.legacy_algorithms, t("upload.legacy")).on_hover_text(t("upload.legacy_tip"))
+            worker_ui::widgets::checkbox(ui, &mut c.legacy_algorithms, t("upload.legacy"))
+                .on_hover_text(t("upload.legacy_tip"))
         });
         self.field_error(ui, grid, Field::Host);
         self.field_error(ui, grid, Field::User);
@@ -641,6 +662,7 @@ impl SessionDialog {
                 egui::ComboBox::from_id_salt("encoding").selected_text(current).width(ui.available_width()).show_ui(
                     ui,
                     |ui| {
+                        worker_ui::widgets::menu_items(ui);
                         for (value, label) in ENCODINGS {
                             if ui.add(egui::Button::selectable(o.encoding == value, label)).clicked() {
                                 o.encoding = value.to_string();
@@ -658,8 +680,11 @@ impl SessionDialog {
                 segmented(ui, "enter_sends", &mut o.enter_sends, &enter);
             });
             inner.below(ui, |ui| {
-                ui.checkbox(&mut o.local_echo, t("session.local_echo"));
-                ui.checkbox(&mut o.implicit_cr, t("session.implicit_cr"));
+                // On one line: the Serial dialog has to fit the default window without a scroll bar (WIN-1).
+                ui.horizontal_wrapped(|ui| {
+                    worker_ui::widgets::checkbox(ui, &mut o.local_echo, t("session.local_echo"));
+                    worker_ui::widgets::checkbox(ui, &mut o.implicit_cr, t("session.implicit_cr"));
+                });
             });
         });
     }
@@ -783,6 +808,7 @@ mod tests {
                 let mut draw = Draw::new();
                 draw.settle(&mut d, WINDOW);
                 let (window, scrolls) = d.last;
+
                 assert!(!scrolls, "{lang:?} {kind:?}: no scroll area in the default window (WIN-1)");
                 assert!(window.top() >= 12.0 && window.bottom() <= WINDOW.y - 12.0, "{lang:?} {kind:?} {window:?}");
                 widths.push(window.width());
@@ -875,11 +901,12 @@ mod tests {
                 assert!(button(&draw.out, i18n::t(key)).is_some(), "{lang:?} {key}");
             }
             assert!(!testkit::has_text(&draw.out, i18n::t("session.save_to_sessions")));
-            // Left to right: Cancel, Save, Save and connect.
-            let x = |key: &str| button(&draw.out, i18n::t(key)).unwrap().0.x;
-            assert!(
-                x("common.btn_cancel") < x("session.btn_save") && x("session.btn_save") < x("session.btn_save_connect")
-            );
+            // The card's bottom row: [Cancel] [Save and connect]; [Save] above it at the right, under the body.
+            let at = |key: &str| button(&draw.out, i18n::t(key)).unwrap().0;
+            assert!(at("common.btn_cancel").x < at("session.btn_save_connect").x);
+            assert!((at("common.btn_cancel").y - at("session.btn_save_connect").y).abs() < 0.5, "{lang:?}");
+            assert!(at("session.btn_save").y < at("session.btn_save_connect").y, "{lang:?}");
+            assert!(at("session.btn_save").x > at("common.btn_cancel").x, "{lang:?}: at the right");
             draw.click(&mut d, i18n::t("session.btn_save_connect"));
             let Some(Outcome::Submit { save, connect, .. }) = draw.result.take() else { panic!() };
             assert!(save && connect, "{lang:?}");
@@ -888,6 +915,12 @@ mod tests {
             draw.settle(&mut d, WINDOW);
             draw.click(&mut d, i18n::t("common.btn_cancel"));
             assert_eq!(draw.result, Some(Outcome::Cancel));
+            let mut d = mk();
+            let mut draw = Draw::new();
+            draw.settle(&mut d, WINDOW);
+            draw.click(&mut d, i18n::t("session.btn_save"));
+            let Some(Outcome::Submit { save, connect, .. }) = draw.result.take() else { panic!("{lang:?}: [Save]") };
+            assert!(save && !connect, "{lang:?}");
         }
     }
 
@@ -902,6 +935,39 @@ mod tests {
 
     fn profile_from_connection_for_test() -> Profile {
         tw_model::profiles::profile_from_connection(new_id(), ssh_with("10.0.0.1", "root"), Some("Lab router"))
+    }
+
+    /// 0.3.2 fix, now on the card: an edit dialog in a short window scrolls its body; the card stays inside the window
+    /// and nothing of the form sticks out at its right (the scroll bar takes room inside the card).
+    #[test]
+    fn the_edit_dialog_in_a_short_window_scrolls_inside_its_card() {
+        let short = vec2(1200.0, 600.0);
+        for lang in [Lang::En, Lang::Ko] {
+            let _l = i18n::test_lang(lang);
+            let profile = profile_from_connection_for_test();
+            let mut d = SessionDialog::edit(&profile, vec![]);
+            let mut draw = Draw::new();
+            draw.settle(&mut d, short);
+            let (window, scrolls) = d.last;
+            assert!(scrolls, "{lang:?}: the body scrolls in a 600 high window");
+            assert!(window.left() >= 12.0 && window.right() <= short.x - 12.0, "{lang:?}: {window:?}");
+            assert!(window.top() >= 12.0 && window.bottom() <= short.y - 12.0, "{lang:?}: {window:?}");
+            let inside = |r: eframe::egui::Rect| r.left() >= window.left() - 0.5 && r.right() <= window.right() + 0.5;
+            for (role, label, r, _) in testkit::nodes(&draw.out) {
+                if matches!(role, Role::TextInput | Role::Button | Role::CheckBox)
+                    && r.height() > 0.0
+                    && r.width() > 0.0
+                {
+                    if window.contains_rect(r.shrink(1.0)) || !window.intersects(r) {
+                        continue;
+                    }
+                    assert!(inside(r), "{lang:?}: {label:?} {r:?} sticks out of the card {window:?}");
+                }
+            }
+            // The bottom button is in view.
+            let (at, _) = button(&draw.out, i18n::t("common.btn_cancel")).expect("the bottom button");
+            assert!(window.contains(at), "{lang:?}: {at:?} not in {window:?}");
+        }
     }
 
     #[test]

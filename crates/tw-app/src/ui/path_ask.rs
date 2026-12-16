@@ -106,9 +106,17 @@ pub fn show(ctx: &Context, ask: &mut PathAsk) -> Option<AskAnswer> {
             ui.add(egui::Label::new(RichText::new(line).small().weak()).truncate());
         }
         let edit = if multiline {
-            ui.add(TextEdit::multiline(text).desired_rows(3).desired_width(ui.available_width()).code_editor())
+            ui.add(worker_ui::widgets::text_edit(
+                ui,
+                TextEdit::multiline(text).desired_rows(3).desired_width(ui.available_width()).code_editor(),
+                false,
+            ))
         } else {
-            ui.add(TextEdit::singleline(text).desired_width(ui.available_width()).font(egui::TextStyle::Monospace))
+            ui.add(worker_ui::widgets::text_edit(
+                ui,
+                TextEdit::singleline(text).desired_width(ui.available_width()).font(egui::TextStyle::Monospace),
+                false,
+            ))
         };
         super::prompts::hold_focus(ui, &edit, focus);
         if !multiline && edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {

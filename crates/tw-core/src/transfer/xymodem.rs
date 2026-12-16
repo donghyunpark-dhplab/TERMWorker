@@ -165,10 +165,10 @@ fn send_data(
     Ok(sent)
 }
 
-pub fn send_xmodem(ch: &mut Chan, path: &PathBuf, one_k: bool, report: &mut dyn FnMut(Report)) -> Result<()> {
+pub fn send_xmodem(ch: &mut Chan, path: &Path, one_k: bool, report: &mut dyn FnMut(Report)) -> Result<()> {
     let mut file = File::open(path).map_err(|e| file_err(path, e))?;
     let size = file.metadata().map(|m| m.len()).ok();
-    report(Report::File { name: send_name(path), path: path.clone(), size });
+    report(Report::File { name: send_name(path), path: path.to_path_buf(), size });
     let crc = wait_start(ch, START_TIMEOUT)?;
     // 1K blocks are only defined together with CRC-16.
     let sent = send_data(ch, &mut file, path, crc, one_k, report)?;
@@ -345,10 +345,10 @@ fn recv_data(
     }
 }
 
-pub fn receive_xmodem(ch: &mut Chan, dest: &PathBuf, report: &mut dyn FnMut(Report)) -> Result<()> {
+pub fn receive_xmodem(ch: &mut Chan, dest: &Path, report: &mut dyn FnMut(Report)) -> Result<()> {
     let file = File::create(dest).map_err(|e| file_err(dest, e))?;
     let name = send_name(dest);
-    report(Report::File { name, path: dest.clone(), size: None });
+    report(Report::File { name, path: dest.to_path_buf(), size: None });
     let mut out = BufWriter::new(file);
     let (crc, first) = invite(ch, false)?;
     let written = recv_data(ch, &mut out, dest, crc, Some(first), None, false, report)?;

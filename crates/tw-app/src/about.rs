@@ -72,7 +72,6 @@ pub fn open(ctx: &Context) {
     ctx.data_mut(|d| d.insert_temp(open_id(), true));
 }
 
-#[cfg(test)]
 pub fn is_open(ctx: &Context) -> bool {
     ctx.data(|d| d.get_temp::<bool>(open_id())).unwrap_or(false)
 }
@@ -141,7 +140,12 @@ pub fn show(ctx: &Context) {
 fn draw(ctx: &Context, found: &Notices, drawn: &mut Drawn) -> Option<PlainDialogResponse<()>> {
     let mut open = ctx.data(|d| d.get_temp::<bool>(open_id())).unwrap_or(false);
     let version = tf("about.version", &[("version", env!("CARGO_PKG_VERSION"))]);
-    let texts = AboutTexts { title: t("about.title"), version: &version, description: t("about.tagline") };
+    let texts = AboutTexts {
+        title: t("about.title"),
+        version: &version,
+        description: t("about.tagline"),
+        close: t("common.btn_close"),
+    };
     let names: Vec<&str> = NAMES.iter().map(|k| t(k)).collect();
     let resp = About::new("termworker_about", texts, ABOUT_W).app_icon(ABOUT_ICON_PNG).show(
         ctx,
@@ -189,7 +193,10 @@ fn notices_row(ui: &mut Ui, grid: &FactsGrid, found: &Notices, drawn: &mut Drawn
                 Notices::Missing(_) => None,
             };
             let resp = ui
-                .add_enabled(path.is_some(), egui::Button::new(t("about.btn_open_file")))
+                .add_enabled(
+                    path.is_some(),
+                    egui::Button::new(worker_ui::widgets::button_text(ui, t("about.btn_open_file"))),
+                )
                 .on_disabled_hover_text(t("about.notices_missing_tip"));
             drawn.button = Some(resp.rect);
             if let Some(p) = path.filter(|_| resp.clicked()) {

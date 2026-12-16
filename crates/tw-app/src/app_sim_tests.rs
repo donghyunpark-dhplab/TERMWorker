@@ -84,10 +84,13 @@ impl S {
 
     /// The last button of that name (a confirmation window is drawn after what is under it).
     fn click_last(&mut self, name: &str) {
+        // Everything behind a window is disabled: the enabled button is the window's.
         let at = testkit::nodes(&self.out)
             .into_iter()
-            .rfind(|(role, label, _, _)| {
-                *role == egui::accesskit::Role::Button && label.as_deref().is_some_and(|l| l.trim() == name)
+            .rfind(|(role, label, _, disabled)| {
+                *role == egui::accesskit::Role::Button
+                    && !disabled
+                    && label.as_deref().is_some_and(|l| l.trim() == name)
             })
             .unwrap_or_else(|| panic!("no button {name}: {:?}", testkit::texts(&self.out)))
             .2
@@ -476,9 +479,20 @@ fn hit_counts_follow_the_runs_notifications_and_only_enabled_rules_show_them() {
     }
     s.settle();
     // No run yet: no counts, only the empty mark.
-    let marks = |s: &S| s.texts().iter().filter(|t| t.as_str() == "–").count();
+    // The empty marks, one per row (a text is both a label and a value node, and a row cut at the panel's
+    // bottom may show only one of the two).
+    let marks = |s: &S| {
+        let mut tops: Vec<i32> = testkit::text_rects(&s.out)
+            .into_iter()
+            .filter(|(t, _)| t == "–")
+            .map(|(_, r)| r.top().round() as i32)
+            .collect();
+        tops.sort_unstable();
+        tops.dedup();
+        tops.len()
+    };
     let before = marks(&s);
-    assert!(before >= 3, "{before}");
+    assert_eq!(before, 3, "one mark for each rule");
     s.sim().run = Some(7);
     s.sim().running = true;
     assert!(s
@@ -486,7 +500,7 @@ fn hit_counts_follow_the_runs_notifications_and_only_enabled_rules_show_them() {
         .sim
         .on_notify(7, &json!({"running": true, "hits": [{"rule": 1, "hits": 4}, {"rule": 2, "hits": 9}]})));
     s.settle();
-    assert_eq!(marks(&s) * 3, before, "only the disabled rule keeps the mark");
+    assert_eq!(marks(&s), 1, "only the disabled rule keeps the mark");
     let texts = s.texts();
     assert!(texts.iter().any(|t| t == "4"), "{texts:?}");
     // Rule 2 is disabled: its count is not shown; rule 3 has none yet: 0.
@@ -1223,6 +1237,11 @@ fn a_char_field_offers_the_control_character_names() {
     s.settle();
     assert_eq!(s.sim().file.rules[0].trigger.value, "e");
     assert!(item(&s, "ESC") && item(&s, "ENQ") && !item(&s, "NUL"), "{:?}", s.texts());
+    // The rows are 30 high now, so the list shows fewer names at once: narrow it to the one clicked below.
+    s.run(vec![egui::Event::Text("s".into())]);
+    s.settle();
+    assert_eq!(s.sim().file.rules[0].trigger.value, "es");
+    assert!(item(&s, "ESC") && !item(&s, "ENQ"), "{:?}", s.texts());
     let esc = testkit::nodes(&s.out).into_iter().find(|(_, l, _, _)| l.as_deref() == Some("ESC")).map(|n| n.2).unwrap();
     s.click_at(esc.center());
     assert_eq!(s.sim().file.rules[0].trigger.value, "ESC");

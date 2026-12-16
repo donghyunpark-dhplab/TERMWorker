@@ -813,7 +813,7 @@ fn the_panels_remembered_height_is_used_and_a_drag_of_its_edge_is_saved() {
     let mut rect = Rect::NOTHING;
     for _ in 0..3 {
         testkit::frame(&h.ctx, WINDOW, Vec::new(), |ui| {
-            rect = crate::ui::script_panel::dock(ui, &mut host, Some(260.0)).rect;
+            rect = crate::ui::script_panel::dock(ui, &mut host, Some(260.0), false).rect;
         });
     }
     assert!((rect.height() - 260.0).abs() < 14.0, "{}", rect.height());
@@ -822,7 +822,7 @@ fn the_panels_remembered_height_is_used_and_a_drag_of_its_edge_is_saved() {
     let mut saved = None;
     let mut step = |events: Vec<Event>, host: &mut ScriptHost| {
         testkit::frame(&h.ctx, WINDOW, events, |ui| {
-            let out = crate::ui::script_panel::dock(ui, host, Some(260.0));
+            let out = crate::ui::script_panel::dock(ui, host, Some(260.0), false);
             if out.save_height.is_some() {
                 saved = out.save_height;
             }

@@ -60,14 +60,19 @@ fn plain(label: &str) -> String {
 
 /// The button named `name` (its label with the icon glyph left out, or followed by a shortcut text): its
 /// centre and whether it is disabled.
+/// A button whose whole name is `name` comes first, so "Save" does not find "Save and connect".
 pub fn button(out: &FullOutput, name: &str) -> Option<(Pos2, bool)> {
-    nodes(out)
-        .into_iter()
-        .find(|(role, label, _, _)| {
+    let all = nodes(out);
+    let named = |exact: bool| {
+        all.iter().find(|(role, label, _, _)| {
             *role == Role::Button
-                && label.as_deref().map(plain).is_some_and(|l| l == name || l.starts_with(&format!("{name} ")))
+                && label
+                    .as_deref()
+                    .map(plain)
+                    .is_some_and(|l| l == name || (!exact && l.starts_with(&format!("{name} "))))
         })
-        .map(|(_, _, r, disabled)| (r.center(), disabled))
+    };
+    named(true).or_else(|| named(false)).map(|(_, _, r, disabled)| (r.center(), *disabled))
 }
 
 /// The top left corner of the first node whose label is `text`.
@@ -148,12 +153,15 @@ pub fn typing(text: &str) -> Vec<Vec<Event>> {
 /// Like [`button`], but the last of the buttons named `name`: a dialog is drawn after (over) the screen
 /// behind it, which may have a button of the same name.
 pub fn top_button(out: &FullOutput, name: &str) -> Option<(Pos2, bool)> {
-    nodes(out)
+    // Everything behind an open dialog is disabled, so when two buttons share the name the enabled one is the
+    // dialog's (the node order of an update is not the drawing order).
+    let all: Vec<(Pos2, bool)> = nodes(out)
         .into_iter()
         .filter(|(role, label, _, _)| {
             *role == Role::Button
                 && label.as_deref().map(plain).is_some_and(|l| l == name || l.starts_with(&format!("{name} ")))
         })
         .map(|(_, _, r, disabled)| (r.center(), disabled))
-        .next_back()
+        .collect();
+    all.iter().rev().find(|(_, disabled)| !disabled).or(all.last()).copied()
 }
